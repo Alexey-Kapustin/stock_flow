@@ -1,3 +1,4 @@
+import type { JsonObject } from "@contracts/json";
 import { context, isSpanContextValid, propagation, SpanStatusCode, trace } from "@opentelemetry/api";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { NodeSDK } from "@opentelemetry/sdk-node";
@@ -68,7 +69,7 @@ export const logger = pino({
   },
 });
 export type LogLevel = "debug" | "info" | "warn" | "error";
-export function log(level: LogLevel, message: string, fields: Record<string, unknown> = {}) {
+export function log(level: LogLevel, message: string, fields: JsonObject = {}) {
   logger[level](fields, message);
 }
 export function traceHeaders() {

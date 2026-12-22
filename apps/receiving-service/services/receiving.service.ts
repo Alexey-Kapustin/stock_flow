@@ -1,7 +1,9 @@
 import { conflict, invalid, missing } from "@configuration/errors";
 import type { putaway, ShippingRate } from "@contracts";
 import { fingerprint } from "@contracts/fingerprint";
+import type { Once } from "@contracts/json";
 import type { ReturnedStock } from "@contracts/network";
+import type { OperationResult, Product, PutawayResult, ReceiveResult, StorageCell } from "@contracts/responses";
 import { Inject, Injectable } from "@nestjs/common";
 import { DirectoryClient, InventoryClient } from "@receiving/clients/receiving.client";
 import { discrepancies, type Receipt, type ReceiptRecord } from "@receiving/models/receipt";
@@ -10,16 +12,15 @@ import type { z } from "zod";
 
 type Placement = z.infer<typeof putaway>;
 type Actor = { merchant: string; actor: string; warehouse?: string };
-type Result = { receiptId: string; status: string };
 type Location = { location: string; maxWeight: number; maxVolume: number };
 type Dimensions = { weight: number; volume: number };
 type Limits = Location & { skus: Record<string, Dimensions> };
 export interface ReceivingTransaction {
-  once<T>(merchant: string, operation: string, key: string, body: unknown, run: () => Promise<T>): Promise<T>;
+  once: Once;
   document(merchant: string, receipt: Receipt): Promise<ReceiptRecord | undefined>;
   create(merchant: string, receipt: Receipt, fingerprint: string): Promise<string>;
   lockedReceipt(merchant: string, id: string): Promise<ReceiptRecord | undefined>;
-  placed(merchant: string, receipt: string, status: string): Promise<void>;
+  placed(merchant: string, receipt: string, status: PutawayResult["status"]): Promise<void>;
 }
 export interface Receipts {
   transaction<T>(work: (tx: ReceivingTransaction) => Promise<T>): Promise<T>;
@@ -27,12 +28,12 @@ export interface Receipts {
 }
 export interface Directory {
   rates(merchant: string): Promise<ShippingRate[]>;
-  storage(merchant: string, warehouse: string): Promise<Location[]>;
-  products(merchant: string): Promise<(Dimensions & { sku: string })[]>;
+  storage(merchant: string, warehouse: string): Promise<StorageCell[]>;
+  products(merchant: string): Promise<Product[]>;
 }
 export interface Inventory {
-  returned(who: Actor, key: string, body: ReturnedStock, limits: Limits[]): Promise<unknown>;
-  receive(who: Actor, receiptId: string, receipt: Receipt): Promise<Result>;
+  returned(who: Actor, key: string, body: ReturnedStock, limits: Limits[]): Promise<OperationResult>;
+  receive(who: Actor, receiptId: string, receipt: Receipt): Promise<ReceiveResult>;
   putaway(
     who: Actor,
     key: string,
@@ -40,7 +41,7 @@ export interface Inventory {
     warehouseId: string,
     placement: Placement,
     limits: Limits[],
-  ): Promise<Result>;
+  ): Promise<PutawayResult>;
 }
 
 @Injectable()

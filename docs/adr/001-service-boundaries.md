@@ -2,20 +2,26 @@
 
 | Приложение | Ответственность и точка входа |
 |---|---|
-| API Gateway | `application/router.ts` выбирает адресата и ограничивает частоту запросов. Прокси передаёт только публичные запросы и разрешённые заголовки |
-| Identity | `adapters/identity.controller.ts` возвращает профиль без токена. Общая проверка полномочий из `packages/configuration/http.ts` действует и в каждом контроллере |
-| Catalog | `adapters/products.ts` читает характеристики товаров в пределах продавца |
-| Warehouse | `application/warehouses.ts` и `transfers.ts` управляют справочником и документами перемещений |
-| Receiving | `application/receiving.ts` сверяет поставку, проверяет места размещения и принимает возвраты |
-| Inventory | `application/reservations.ts`, `plans.ts`, `transitions.ts` и `logistics.ts` координируют единственную точку изменения остатков |
-| Order | `application/orders.ts` принимает заказ, `coordinator.ts` выполняет шаги саги, `projection.ts` обрабатывает события |
-| Allocation | `application/planner.ts` получает снимки сети, `algorithms/allocation` сравнивает варианты |
-| Picking | `application/picking.ts` назначает задания и синхронизирует сканы. `projection.ts` строит задания из событий |
-| Packing | `application/packing.ts` проверяет вес, сохраняет раскладку и запрашивает движение упаковки |
-| Shipping | `application/shipping.ts` регистрирует отправку и дедуплицирует уведомления. `domain/shipment.ts` защищает статус вручения |
-| Returns | `application/returns.ts` сериализует заявки по отправлению и SKU. `domain/return.ts` восстанавливает партии |
-| Billing | `application/accrual.ts` преобразует события в начисления. `domain/tariff.ts` сверяет их с журналом Inventory |
-| Analytics | `adapters/report.ts` сохраняет последнюю версию состояния заказа для отчёта |
+| API Gateway | `services/router.ts` выбирает адресата. `controllers/proxy.controller.ts` применяет ThrottlerGuard, а `services/proxy.service.ts` проверяет профиль и пересылает запрос |
+| Identity | `services/identity.service.ts` возвращает профиль без токена. Общая проверка полномочий из `packages/configuration/http.ts` действует и в контроллерах |
+| Catalog | `repositories/products.repository.ts` читает характеристики товаров в пределах продавца |
+| Warehouse | `services/warehouses.service.ts` и `services/transfers.service.ts` управляют справочником и документами перемещений |
+| Receiving | `services/receiving.service.ts` сверяет поставку, проверяет места размещения и принимает возвраты |
+| Inventory | `services/reservations.service.ts`, `plans.service.ts`, `receiving.service.ts` и `logistics.service.ts` меняют остатки. `services/inventory-query.service.ts` ограничивает выборку доступным складом |
+| Order | `services/orders.service.ts` принимает заказ, `services/coordinator.ts` выполняет шаги саги, `services/projection.ts` обрабатывает события |
+| Allocation | `services/planner.service.ts` получает снимки сети, `algorithms/allocation` сравнивает варианты |
+| Picking | `services/picking.service.ts` назначает задания и синхронизирует сканы. `services/projection.ts` строит задания из событий |
+| Packing | `services/packing.service.ts` проверяет вес, сохраняет раскладку и запрашивает движение упаковки |
+| Shipping | `services/shipping.service.ts` регистрирует отправку и дедуплицирует уведомления. `models/shipment.ts` защищает статус вручения |
+| Returns | `services/returns.service.ts` сериализует заявки по отправлению и SKU. `models/return.ts` восстанавливает партии |
+| Billing | `services/accrual.ts` преобразует события в начисления. `models/tariff.ts` сверяет их с журналом Inventory |
+| Analytics | `services/events.service.ts` определяет статус заказа, `repositories/report.repository.ts` сохраняет последнюю версию для отчёта |
+
+## Подписки Kafka
+
+Order, Picking, Receiving, Shipping, Billing и Analytics подключают транспорт Kafka в `main.ts` через параметр `kafkaGroup`. В `app.module.ts` каждого подписчика зарегистрированы общий `EventsController`, `InboxService` и реализация `EventHandler` из `services/events.service.ts`. Обработчик получает транзакцию inbox. Повторная доставка с тем же `eventId` пропускается после успешной фиксации.
+
+У каждой подписки своя группа. В `packages/messaging/kafka.ts` задан пустой `postfixId`, чтобы сохранить имена групп и позиции чтения при переходе с KafkaJS. Picking продолжает читать как `fulfillment-service`. Inventory публикует события через `OutboxService` без входящей подписки.
 
 ## Согласованность
 

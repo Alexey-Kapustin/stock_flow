@@ -25,7 +25,7 @@ export function route(graph: Graph, start: string, locations: string[], end: str
   while (remaining.size) {
     const from = distances(graph, stops.at(-1)!);
     const next = [...remaining].sort().sort((a, b) => (from.get(a) ?? Infinity) - (from.get(b) ?? Infinity))[0];
-    if (!from.has(next)) return null;
+    if (next === undefined || !from.has(next)) return null;
     distance += from.get(next)!;
     stops.push(next);
     remaining.delete(next);

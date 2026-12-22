@@ -1,4 +1,6 @@
-import type { Event, Reservation, ReservationLine, ReservationState, StockState } from "@contracts";
+import type { NewEvent, Reservation, ReservationLine, ReservationState, StockState } from "@contracts";
+import type { ReservationChange } from "@contracts/events";
+import type { Once } from "@contracts/json";
 
 export type Actor = { merchant: string; actor: string };
 export type Scope = { merchant: string; warehouse: string };
@@ -9,7 +11,7 @@ export type Item = { sku: string; quantity: number };
 export type LotItem = Item & { lot: string };
 export type Transition = {
   state: ReservationState;
-  event: string;
+  event: ReservationChange | "";
   worker?: string;
   tote?: string;
   carrier?: string;
@@ -20,11 +22,11 @@ export type Expiration = Scope & { orderId: string };
 export type Dispute = Scope & LotItem & { location: string; orderId: string };
 export interface InventoryTransaction {
   identify(prefix: string): string;
-  once<T>(merchant: string, kind: string, key: string, payload: unknown, run: () => Promise<T>): Promise<T>;
+  once: Once;
   lockStock(scope: Scope): Promise<void>;
   lockPutaway(warehouse: string): Promise<void>;
-  publish(event: Omit<Event, "eventId" | "occurredAt">): Promise<void>;
-  move(ctx: MoveContext, kind: string, item: LotItem, from: Point, to: Point): Promise<void>;
+  publish(event: NewEvent): Promise<void>;
+  move(ctx: MoveContext, kind: MovementKind, item: LotItem, from: Point, to: Point): Promise<void>;
   reservation(merchant: string, orderId: string, locked?: boolean): Promise<ReservationRecord | undefined>;
   reservationLines(reservationId: string): Promise<ReservationLine[]>;
   candidates(scope: Scope, skus: string[]): Promise<Omit<ReservationLine, "lineId" | "picked" | "disputed">[]>;
@@ -58,3 +60,42 @@ export interface InventoryStore {
   transaction<T>(work: (tx: InventoryTransaction) => Promise<T>, consistentRead?: boolean): Promise<T>;
   expired(): Promise<Expiration[]>;
 }
+
+export type Recount = Omit<Dispute, "merchant"> & { id: string };
+export type Balance = LotItem & { warehouseId: string; location: string; state: StockState };
+export type Difference = Pick<Balance, "sku" | "lot" | "location" | "state"> & { expected: string; actual: string };
+export type MovementKind =
+  | "RECEIVE"
+  | "HOLD"
+  | "PUTAWAY"
+  | "RESERVE"
+  | "RELEASE"
+  | "PICK"
+  | "SHORTAGE"
+  | "PACK"
+  | "SHIP"
+  | "OFFLINE_HOLD"
+  | "RETURN"
+  | "RECOUNT"
+  | "WRITE_OFF"
+  | "TRANSFER_SEND"
+  | "TRANSFER_OUT"
+  | "TRANSFER_IN"
+  | "RETURN_IN"
+  | "RESTOCK";
+export type Movement = LotItem & {
+  id: string;
+  operationId: string;
+  kind: MovementKind;
+  warehouseId: string;
+  source: string;
+  sourceState: StockState | null;
+  destination: string;
+  destinationState: StockState | null;
+  orderId: string | null;
+  partId: string | null;
+  planId: string | null;
+  receiptId: string | null;
+  actor: string;
+  occurredAt: Date;
+};

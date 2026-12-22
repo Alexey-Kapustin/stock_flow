@@ -93,6 +93,7 @@ export async function partialReturn(seed: number, directory = "runs") {
     }
     await until(async () => (await read()).status === "DELIVERED" || undefined, "delivery");
     const first = order.shipments[0];
+    if (!first) throw Error("No delivered shipment to return");
     const { returnId } = await api.post<{ returnId: string }>("gateway", "/v1/returns", "merchant", prefix, {
       shipmentId: first.shipmentId,
       sku,

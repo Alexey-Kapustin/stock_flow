@@ -1,7 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import { Failure, invalid } from "@configuration/errors";
 import { demoWarehouses, id, warehouseId } from "@contracts";
+import type { JsonObject } from "@contracts/json";
 import { ApiBody, ApiHeader } from "@nestjs/swagger";
+import type { SchemaObject } from "@nestjs/swagger/dist/interfaces/open-api-spec.interface";
 import { traceHeaders } from "@observability";
 import type { FastifyRequest } from "fastify";
 import { Agent, type RequestInit, fetch as undiciFetch } from "undici/index.js";
@@ -82,11 +84,10 @@ export const key = (request: FastifyRequest) => parse(id, fastifyHeader(request,
 export function Command(schema: z.ZodType) {
   return (target: object, property: string, descriptor: PropertyDescriptor) => {
     ApiHeader({ name: "Idempotency-Key", required: true })(target, property, descriptor);
-    ApiBody({ schema: z.toJSONSchema(schema, { io: "input" }) as never, required: false })(
-      target,
-      property,
-      descriptor,
-    );
+    ApiBody({
+      schema: z.toJSONSchema(schema, { io: "input", target: "openapi-3.0" }) as SchemaObject,
+      required: false,
+    })(target, property, descriptor);
   };
 }
 const ports = {
@@ -119,11 +120,12 @@ export function httpFetch(input: string | URL, init: RequestInit = {}) {
   return undiciFetch(input, { ...init, dispatcher: httpAgent });
 }
 export async function internal<T>(
+  schema: z.ZodType<T>,
   target: Service,
   path: string,
   merchant: string,
   actor: string,
-  command?: { key: string; body: unknown },
+  command?: { key: string; body: JsonObject },
 ): Promise<T> {
   let response: Awaited<ReturnType<typeof httpFetch>>;
   try {
@@ -142,7 +144,21 @@ export async function internal<T>(
   } catch {
     throw new Failure(503, "DEPENDENCY_UNAVAILABLE");
   }
-  const body = (await response.json()) as { code?: string };
-  if (!response.ok) throw new Failure(response.status, body.code ?? "DEPENDENCY_ERROR");
-  return body as T;
+  return readInternalResponse(schema, response);
 }
+
+export async function readInternalResponse<T>(
+  schema: z.ZodType<T>,
+  response: Pick<Awaited<ReturnType<typeof httpFetch>>, "json" | "ok" | "status">,
+): Promise<T> {
+  const body = await response.json().catch(() => undefined);
+  if (!response.ok) {
+    const failure = dependencyError.safeParse(body);
+    throw new Failure(response.status, failure.data?.code ?? "DEPENDENCY_ERROR");
+  }
+  const result = schema.safeParse(body);
+  if (!result.success) throw new Failure(502, "INVALID_DEPENDENCY_RESPONSE");
+  return result.data;
+}
+
+const dependencyError = z.object({ code: z.string() });

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { partialReturn } from "@simulator/network";
 import { ApiError, client, until } from "@testing/client";
@@ -14,6 +15,7 @@ test("split order, offline scans, partial delivery, return and invoice through g
   );
   await expect(client("M-02").get("gateway", path + "/lines")).rejects.toMatchObject({ status: 404 });
   const first = result.shipments[0];
+  assert.ok(first);
   await expect(client("M-02").get("gateway", "/v1/shipments/" + first.shipmentId)).rejects.toMatchObject({
     status: 404,
   });
@@ -108,11 +110,12 @@ test("offline cancellation holds disputed units until recount", async () => {
   }, "assigned");
   await staff.post("gateway", `/v1/orders/${orderId}/cancel`, "merchant", lot, {});
   const line = task.lines[0];
+  assert.ok(line);
   const result = await staff.post<{ status: string }[]>("gateway", path + "/scans/sync", "picker", lot, {
     assignmentVersion: task.version,
     scans: [{ sequence: 1, scanId: lot, lineId: line.lineId, quantity: 1, location: line.location, barcode: line.sku }],
   });
-  expect(result[0].status).toBe("CONFLICT");
+  expect(result[0]?.status).toBe("CONFLICT");
   const stock = await staff.get<{ lot: string; state: string }[]>("gateway", "/v1/inventory", "supervisor");
   expect(stock.find((l) => l.lot === lot)?.state).toBe("DISPUTED");
 }, 30000);
@@ -152,6 +155,7 @@ test("network cancellation releases every part and forbids late claims", async (
     status: "CANCELLED",
   });
   const [first] = shipments;
+  assert.ok(first);
   await expect(
     client("M-02", first.warehouseId).post("gateway", `/v1/tasks/${first.taskId}/claim`, "picker", prefix, {
       tote: prefix,

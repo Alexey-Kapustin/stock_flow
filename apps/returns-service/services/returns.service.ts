@@ -1,19 +1,22 @@
 import { DocumentsRepository } from "@configuration/documents";
 import { conflict, missing } from "@configuration/errors";
+import { id } from "@contracts";
 import type { Actor } from "@contracts/documents";
 import { fingerprint } from "@contracts/fingerprint";
-import type { Decision, ReturnedStock, ReturnRequest, Shipment } from "@contracts/network";
+import { type Decision, type ReturnedStock, type ReturnRequest, returnRequest, shipment } from "@contracts/network";
 import { Inject, Injectable } from "@nestjs/common";
 import { ReturnsClient } from "@returns/clients/returns.client";
 import { returnedLines } from "@returns/models/return";
+import { z } from "zod";
 
-type Document = ReturnRequest & {
-  returnId: string;
-  warehouseId: string;
-  orderId: string;
-  items: Shipment["lines"];
-  status: "PENDING" | "QUARANTINE" | Decision;
-};
+const returnDocument = returnRequest.extend({
+  returnId: id,
+  warehouseId: id,
+  orderId: id,
+  items: shipment.shape.lines,
+  status: z.enum(["PENDING", "QUARANTINE", "RESTOCK", "WRITE_OFF"]),
+});
+type Document = z.infer<typeof returnDocument>;
 @Injectable()
 export class ReturnsService {
   constructor(
@@ -30,9 +33,9 @@ export class ReturnsService {
     await this.store.transaction((tx) =>
       tx.once(merchant, "request", key, body, async () => {
         const shipment = await this.api.shipment(who, body.shipmentId);
-        if (shipment.status !== "DELIVERED") throw conflict("NOT_DELIVERED");
+        if (!("status" in shipment) || shipment.status !== "DELIVERED") throw conflict("NOT_DELIVERED");
         const counter = fingerprint([body.shipmentId, body.sku]);
-        const used = (await tx.get<number>(merchant, counter)) ?? 0;
+        const used = (await tx.get(merchant, counter, z.int().nonnegative())) ?? 0;
         const items = returnedLines(shipment, body, used);
         if (!items) throw conflict("RETURN_QUANTITY_EXCEEDED");
         await tx.save(merchant, counter, used + body.quantity);
@@ -43,13 +46,14 @@ export class ReturnsService {
           status: "PENDING",
           warehouseId: shipment.warehouseId,
           orderId: shipment.orderId,
-        });
+        } satisfies Document);
         return returnId;
       }),
     );
     return this.store.transaction((tx) =>
       tx.once(merchant, "quarantine", key, body, async () => {
-        const doc = (await tx.get<Document>(merchant, returnId))!;
+        const doc = await tx.get(merchant, returnId, returnDocument);
+        if (!doc) throw missing("RETURN_NOT_FOUND");
         await this.move(who, doc, "QUARANTINE");
         doc.status = "QUARANTINE";
         await tx.save(merchant, returnId, doc);
@@ -60,7 +64,7 @@ export class ReturnsService {
   inspect(who: Actor, key: string, id: string, decision: Decision) {
     return this.store.transaction((tx) =>
       tx.once(who.merchant, "inspect", key, { id, decision, warehouse: who.warehouse }, async () => {
-        const doc = await tx.get<Document>(who.merchant, id);
+        const doc = await tx.get(who.merchant, id, returnDocument);
         if (!doc || who.warehouse !== doc.warehouseId) throw missing("RETURN_NOT_FOUND");
         if (doc.status !== "QUARANTINE") throw conflict("NOT_IN_QUARANTINE");
         await this.move(who, doc, decision);

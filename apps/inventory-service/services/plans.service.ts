@@ -1,5 +1,6 @@
 import { conflict } from "@configuration/errors";
 import type { PlanCommand, Reservation } from "@contracts";
+import type { PlanResult } from "@contracts/responses";
 import { InventoryRepository } from "@inventory/repositories/inventory.repository";
 import { save } from "@inventory/services/reservations.service";
 import { snapshot } from "@inventory/services/snapshot";
@@ -10,7 +11,7 @@ import { Inject, Injectable } from "@nestjs/common";
 @Injectable()
 export class PlansService {
   constructor(@Inject(InventoryRepository) private readonly store: InventoryRepository) {}
-  settlePlan(who: Actor, key: string, command: PlanCommand) {
+  settlePlan(who: Actor, key: string, command: PlanCommand): Promise<PlanResult> {
     const { merchant, actor } = who;
     const { action, orderId, planId, parts } = command;
     return this.store.transaction((tx) =>

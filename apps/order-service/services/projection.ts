@@ -1,5 +1,4 @@
-import { type Event, orderStatus, type Reservation, reservation } from "@contracts";
-import type { Shipment } from "@contracts/network";
+import { type Event, type OrderStatus, orderStatus, type Reservation, reservation } from "@contracts";
 import { aggregate, shipment } from "@order/models/plan";
 import type { ProjectOrder } from "@order/services/types";
 
@@ -15,11 +14,11 @@ export async function projectOrder(
   const row = await tx.lock(merchantId, orderId);
   if (!row) throw Error("Order projection missing");
   let allocation = row.allocation;
-  let status: string;
+  let status: OrderStatus;
   if (tracking) {
     // A pinned legacy order can receive carrier events ahead of its first reservation event.
 
-    const data = event.data as Shipment;
+    const data = event.data;
     const part = allocation?.shipments.find((p) => p.shipmentId === data.shipmentId);
     if (!part && row.warehouse && data.shipmentId === "SHP-" + orderId) {
       allocation = {
@@ -64,6 +63,7 @@ export async function projectOrder(
       if (!part || !allocation) return;
       Object.assign(part, shipment(part, next));
       if (next.state === "EXPIRED" && row.status === "RESERVED") {
+        if (!row.request) throw Error("Missing order request for reallocation");
         const { externalOrderId, ...payload } = row.request;
         await tx.schedule(
           orderId,

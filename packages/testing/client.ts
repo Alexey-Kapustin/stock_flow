@@ -1,5 +1,6 @@
 import { httpFetch, serviceUrl } from "@configuration/http";
 import { warehouseId } from "@contracts";
+import type { JsonObject } from "@contracts/json";
 
 export type Service = "warehouse" | "inventory" | "orders" | "fulfillment" | "gateway";
 export type Role = "merchant" | "receiver" | "picker" | "packer" | "supervisor";
@@ -15,7 +16,7 @@ export class ApiError extends Error {
   }
 }
 export function client(merchant: Tenant = "M-01", warehouse = warehouseId) {
-  async function request(target: Service, path: string, role: Role, command?: { key: string; body: unknown }) {
+  async function request(target: Service, path: string, role: Role, command?: { key: string; body: JsonObject }) {
     const response = await httpFetch(serviceUrl(target) + path, {
       method: command ? "POST" : "GET",
       headers: {
@@ -36,9 +37,9 @@ export function client(merchant: Tenant = "M-01", warehouse = warehouseId) {
   return {
     get: async <T>(target: Service, path: string, role: Role = "merchant") =>
       (await request(target, path, role)).json() as Promise<T>,
-    post: async <T>(target: Service, path: string, role: Role, key: string, body: unknown) =>
+    post: async <T>(target: Service, path: string, role: Role, key: string, body: JsonObject) =>
       (await request(target, path, role, { key, body })).json() as Promise<T>,
-    loseResponse: async (target: Service, path: string, role: Role, key: string, body: unknown) => {
+    loseResponse: async (target: Service, path: string, role: Role, key: string, body: JsonObject) => {
       const response = await request(target, path, role, { key, body });
       await response.body?.cancel();
     },

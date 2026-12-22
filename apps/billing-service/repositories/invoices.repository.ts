@@ -1,11 +1,10 @@
-import type { Charge } from "@billing/models/tariff";
-import type { Store } from "@billing/services/invoices.service";
-import { type Db, json, once, type Tx } from "@configuration/database";
+import type { Charge, InvoiceLine } from "@billing/models/tariff";
+import type { Invoice, Store } from "@billing/services/invoices.service";
+import { type Db, json, once, requiredRow, type Tx } from "@configuration/database";
 import { DATABASE } from "@configuration/tokens";
 import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "kysely";
 
-type Invoice = Awaited<ReturnType<Store["close"]>>;
 export async function accrue(tx: Tx, merchant: string, id: string, source: string, line: Charge) {
   await sql`insert into invoice_lines values (${merchant},${id},${line.operationId},${line.kind},
     ${line.quantity},${line.tariff},${line.rate},${line.amount},${source}) on conflict do nothing`.execute(tx);
@@ -17,7 +16,7 @@ export class InvoicesRepository implements Store {
 
   async lines(merchant: string, id: string) {
     return (
-      await sql<Charge>`select operation as "operationId",kind,quantity,rate,tariff,amount::float8 as amount,source
+      await sql<InvoiceLine>`select operation as "operationId",kind,quantity,rate,tariff,amount::float8 as amount,source
         from invoice_lines where merchant=${merchant} and invoice=${id} order by operation`.execute(this.db)
     ).rows;
   }
@@ -25,7 +24,7 @@ export class InvoicesRepository implements Store {
     return (
       await sql<{ snapshot: Invoice }>`select snapshot from closed_invoices
         where merchant=${merchant} and invoice=${id}`.execute(this.db)
-    ).rows[0]?.snapshot;
+    ).rows.at(0)?.snapshot;
   }
   close(merchant: string, key: string, invoice: Invoice) {
     const id = invoice.invoiceId;
@@ -34,10 +33,10 @@ export class InvoicesRepository implements Store {
         await sql`insert into closed_invoices values (${merchant},${id},${json(invoice)}) on conflict do nothing`.execute(
           tx,
         );
-        return (
+        return requiredRow(
           await sql<{ snapshot: Invoice }>`select snapshot from closed_invoices
-          where merchant=${merchant} and invoice=${id}`.execute(tx)
-        ).rows[0].snapshot;
+          where merchant=${merchant} and invoice=${id}`.execute(tx),
+        ).snapshot;
       }),
     );
   }

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import assert from "node:assert/strict";
 import { allocate } from "@algorithms/allocation";
 import { packBoxes, valid } from "@algorithms/bin-packing";
 import { route } from "@api-gateway/services/router";
@@ -7,6 +8,20 @@ import { aggregate } from "@order/models/plan";
 import { type StepTransaction, step } from "@order/services/coordinator";
 import type { Dependencies, Job } from "@order/services/types";
 
+function activeReservation(orderId: string): Reservation {
+  return {
+    orderId,
+    reservationId: "RSV-" + orderId,
+    warehouseId: "TUL",
+    version: 1,
+    state: "ACTIVE",
+    expiresAt: new Date(Date.now() + 10000).toISOString(),
+    lines: [],
+    worker: null,
+    tote: null,
+    carrier: null,
+  };
+}
 const rates = [
   { warehouseId: "MSK", cost: 250, dispatchMinutes: 30, distanceKm: 20 },
   { warehouseId: "TUL", cost: 400, dispatchMinutes: 120, distanceKm: 180 },
@@ -17,7 +32,7 @@ const stock = rates.flatMap(({ warehouseId }, i) =>
     [10, 5, 0],
     [15, 8, 12],
     [0, 0, 10],
-  ][i].map((quantity, j) => ({ warehouseId, sku: "ABC"[j], quantity })),
+  ][i]!.map((quantity, j) => ({ warehouseId, sku: "ABC".charAt(j), quantity })),
 );
 const items = ["A", "B", "C"].map((sku) => ({ sku, quantity: 1 }));
 test("cheapest feasible plan, deadline, split restriction and shared SKU", () => {
@@ -26,7 +41,7 @@ test("cheapest feasible plan, deadline, split restriction and shared SKU", () =>
   expect(allocate({ items, shipBy }, rates, stock, 0)?.cost).toBe(450);
   expect(allocate({ items, shipBy, allowSplit: false }, rates, stock, 0)).toBeNull();
   const split = allocate({ items: [{ sku: "C", quantity: 20 }] }, rates, stock, 0);
-  expect(split?.parts.map((p) => p.items[0].quantity)).toEqual([10, 10]);
+  expect(split?.parts.map((p) => p.items[0]?.quantity)).toEqual([10, 10]);
 });
 test("failed second reservation compensates before replanning and retries a lost reply with the same id", async () => {
   const calls: string[] = [];
@@ -76,16 +91,15 @@ test("failed second reservation compensates before replanning and retries a lost
         lost = false;
         throw Error("timeout");
       }
-      return { status: command.warehouseId === "MSK" ? "REJECTED" : "RESERVED" };
+      return command.warehouseId === "MSK"
+        ? { status: "REJECTED", reason: "INSUFFICIENT_STOCK" }
+        : { status: "RESERVED", reservation: activeReservation(command.orderId) };
     },
     async settle(_, cmd) {
       calls.push(cmd.action + cmd.planId);
       return {
         expired: false,
-        reservations: cmd.parts.map(
-          (orderId) =>
-            ({ orderId, state: "ACTIVE", expiresAt: new Date(Date.now() + 10000).toISOString() }) as Reservation,
-        ),
+        reservations: cmd.parts.map(activeReservation),
       };
     },
     async cancel() {
@@ -115,7 +129,9 @@ test("mixed delivery and packaging", () => {
   const boxes = packBoxes([{ sku: "K", width: 450, depth: 150, height: 40, weight: 800, quantity: 3 }])!;
   expect(boxes).toHaveLength(2);
   expect(boxes.every(valid)).toBe(true);
-  expect(valid([boxes[0][0], boxes[0][0]])).toBe(false);
+  const placement = boxes[0]?.[0];
+  assert.ok(placement);
+  expect(valid([placement, placement])).toBe(false);
   expect(() => route("/v1/orders/../../internal/plans")).toThrow();
 });
 
@@ -134,7 +150,7 @@ test("the last failed plan is released before manual review", async () => {
       phase: "ROLLBACK",
       reserved: 1,
       parts: [
-        { partId: "first", warehouseId: "KLG", items: [items[2]] },
+        { partId: "first", warehouseId: "KLG", items: items.slice(2) },
         { partId: "second", warehouseId: "MSK", items: items.slice(0, 2) },
       ],
     },

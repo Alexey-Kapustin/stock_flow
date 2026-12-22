@@ -2,7 +2,12 @@ import type { receipt } from "@contracts";
 import type { z } from "zod";
 
 export type Receipt = z.infer<typeof receipt>;
-export type ReceiptRecord = { id: string; fingerprint: string; warehouse: string; status: string };
+export type ReceiptRecord = {
+  id: string;
+  fingerprint: string;
+  warehouse: string;
+  status: "PENDING" | "RECEIVED" | "PLACED" | "PARTIALLY_PLACED";
+};
 export function discrepancies(receipt: Receipt) {
   return receipt.items.flatMap((line) => {
     const expected = line.expectedQuantity ?? line.quantity;

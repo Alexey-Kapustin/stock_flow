@@ -1,12 +1,11 @@
 import { auth, Command, key, parse } from "@configuration/http";
 import { id, pack } from "@contracts";
 import { Controller, Inject, Param, Post, Req } from "@nestjs/common";
+import { PackingService } from "@packing/services/packing.service";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 
 const request = pack.extend({ measuredWeight: z.number().int().positive().optional() });
-
-import { PackingService } from "@packing/services/packing.service";
 
 @Controller("v1/shipments")
 export class PackingController {

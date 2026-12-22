@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -106,6 +107,7 @@ test("cancel after picking keeps stock unavailable until the return is confirmed
   const created = await order("cancel", [{ sku: "MS-01", quantity: 1 }]);
   const { lines } = await task(created.orderId);
   const line = lines[0];
+  assert.ok(line);
   const path = `/v1/tasks/${pickingTaskId(created.orderId)}`;
   await api.post("fulfillment", path + "/claim", "picker", lot, { tote: `tote-${lot}` });
   const result = await api.post<Reservation>("fulfillment", path + "/scans", "picker", lot, {
@@ -129,15 +131,17 @@ test("a shortage uses a different location and creates a recount task", async ()
   await placed(lot, "KB-01", 1, bin, "M-02", new Date(Date.now() + 300_000).toISOString());
   const created = await order("shortage", [{ sku: "KB-01", quantity: 1 }]);
   const { lines } = await task(created.orderId);
+  const [original] = lines;
+  assert.ok(original);
   const path = `/v1/tasks/${pickingTaskId(created.orderId)}`;
   await api.post("fulfillment", path + "/claim", "picker", lot, { tote: `tote-${lot}` });
   const result = await api.post<Reservation>("fulfillment", path + "/shortage", "picker", lot, {
-    lineId: lines[0].lineId,
+    lineId: original.lineId,
     quantity: 1,
   });
   expect(result.state).toBe("PICKING");
   expect(result.lines).toHaveLength(2);
-  expect(result.lines.some((line) => line.lot !== lines[0].lot || line.location !== lines[0].location)).toBe(true);
+  expect(result.lines.some((line) => line.lot !== original.lot || line.location !== original.location)).toBe(true);
   const recounts = await api.get<{ id: string; orderId: string }[]>("inventory", "/v1/recounts", "supervisor");
   const recount = recounts.find((item) => item.orderId === created.orderId);
   expect(recount).toBeDefined();
@@ -170,7 +174,7 @@ test("concurrent orders cannot reserve more than ten pieces", async () => {
       for (;;) {
         const index = cursor++;
         if (index >= created.length) return;
-        results.push((await settled(created[index])).status);
+        results.push((await settled(created[index]!)).status);
       }
     }),
   );

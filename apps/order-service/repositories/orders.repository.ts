@@ -1,4 +1,4 @@
-import { type Db, identifier, json, lock, once, type Tx } from "@configuration/database";
+import { type Db, identifier, json, lock, once, requiredRow, type Tx } from "@configuration/database";
 import { DATABASE } from "@configuration/tokens";
 import { publish } from "@messaging";
 import { Inject, Injectable } from "@nestjs/common";
@@ -13,7 +13,7 @@ function orderTransaction(tx: Tx): OrderTransaction {
       return (
         await sql<{ id: string; fingerprint: string }>`
         select id, fingerprint from orders where merchant = ${merchant} and external_id = ${id}`.execute(tx)
-      ).rows[0];
+      ).rows.at(0);
     },
     async create(merchant, hash, payload) {
       const orderId = identifier("ORD");
@@ -33,7 +33,7 @@ function orderTransaction(tx: Tx): OrderTransaction {
         from reserve_jobs j join orders o on o.id = j.order_id
         where j.next_attempt <= clock_timestamp() order by j.next_attempt, j.order_id limit 1 for update of j skip locked
       `.execute(tx)
-      ).rows[0];
+      ).rows.at(0);
     },
     async progress(id, plan, outcome = plan.phase) {
       await sql`insert into allocation_attempts values (${plan.planId},${id},${plan.attempt},${json(plan)},${outcome})
@@ -73,7 +73,7 @@ export class OrdersRepository implements Orders {
         case when shipment_id is null then '[]'::jsonb else
           jsonb_build_array(jsonb_build_object('shipmentId', shipment_id, 'carrier', carrier)) end as shipments
         from orders where merchant = ${merchant} and id = ${id}`.execute(this.db)
-    ).rows[0];
+    ).rows.at(0);
   }
 }
 
@@ -84,7 +84,7 @@ export function orderProjection(tx: Tx): ProjectOrder {
         await sql<Row>`
         select projection_version as version, created_at, status, warehouse, allocation, request from orders
         where id = ${id} and merchant = ${merchant} for update`.execute(tx)
-      ).rows[0];
+      ).rows.at(0);
     },
     async schedule(orderId, payload, headers, progress) {
       await sql`insert into reserve_jobs (order_id, payload, headers, progress)
@@ -94,7 +94,7 @@ export function orderProjection(tx: Tx): ProjectOrder {
       const result = await sql<{ version: number }>`update orders set status = ${status}, reason=${reason ?? null},
         projection_version = projection_version + 1, allocation=${allocation ? json(allocation) : null}
         where id=${id} returning projection_version as version`.execute(tx);
-      return result.rows[0].version;
+      return requiredRow(result).version;
     },
     publish: (event) => publish(tx, event),
   };

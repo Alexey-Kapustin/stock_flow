@@ -1,12 +1,12 @@
 import { internal } from "@configuration/http";
-import type { Availability, ShippingRate } from "@contracts";
+import { availability, shippingRate } from "@contracts";
 import { Injectable } from "@nestjs/common";
 @Injectable()
 export class NetworkClient {
   warehouses(merchant: string) {
-    return internal<ShippingRate[]>("warehouse", "/internal/warehouses", merchant, "planner");
+    return internal(shippingRate.array(), "warehouse", "/internal/warehouses", merchant, "planner");
   }
   stock(merchant: string) {
-    return internal<Availability[]>("inventory", "/internal/availability", merchant, "planner");
+    return internal(availability.array(), "inventory", "/internal/availability", merchant, "planner");
   }
 }

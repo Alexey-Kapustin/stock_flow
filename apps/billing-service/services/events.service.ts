@@ -4,7 +4,7 @@ import { accrue } from "@billing/repositories/invoices.repository";
 import { operationCharge } from "@billing/services/accrual";
 import type { Tx } from "@configuration/database";
 import type { Event } from "@contracts";
-import type { EventHandler } from "@messaging/events.controller";
+import type { EventHandler } from "@messaging/event-handler";
 import { Inject, Injectable } from "@nestjs/common";
 
 @Injectable()

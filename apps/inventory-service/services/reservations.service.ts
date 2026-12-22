@@ -1,5 +1,7 @@
 import { conflict, missing } from "@configuration/errors";
-import type { FulfillmentAction, ReservationLine, ReserveCommand } from "@contracts";
+import type { FulfillmentAction, Reservation, ReservationLine, ReserveCommand } from "@contracts";
+import type { ReservationChange } from "@contracts/events";
+import type { ReserveResult } from "@contracts/responses";
 import { ReservationViolation } from "@inventory/models/reservation";
 import { InventoryRepository } from "@inventory/repositories/inventory.repository";
 import { snapshot } from "@inventory/services/snapshot";
@@ -19,7 +21,7 @@ async function emit(
   key: string,
   row: ReservationRecord,
   items: ReservationLine[],
-  event: string,
+  event: ReservationChange,
   operationId?: string,
 ) {
   const result = snapshot(row, items);
@@ -42,6 +44,7 @@ export async function save(
   next: Transition,
   operationId?: string,
 ) {
+  if (!next.event) throw Error("Missing reservation change");
   const updated = await tx.changeReservation(row.reservationId, next);
   return emit(
     tx,
@@ -61,14 +64,14 @@ export class ReservationsService {
     if (!Number.isSafeInteger(this.ttl) || this.ttl < 1)
       throw Error("RESERVATION_TTL_SECONDS must be a positive integer");
   }
-  lookup(merchant: string, order: string) {
+  lookup(merchant: string, order: string): Promise<Reservation> {
     return this.store.transaction(async (tx) => {
       const row = await find(tx, merchant, order);
       return snapshot(row, await tx.reservationLines(row.reservationId));
     }, true);
   }
 
-  reserve(who: Actor, key: string, body: ReserveCommand) {
+  reserve(who: Actor, key: string, body: ReserveCommand): Promise<ReserveResult> {
     const { merchant, actor } = who;
     const scope = { merchant, warehouse: body.warehouseId };
     return this.store.transaction((tx) =>
@@ -91,7 +94,7 @@ export class ReservationsService {
     );
   }
 
-  execute(who: Actor, orderId: string, key: string, action: FulfillmentAction) {
+  execute(who: Actor, orderId: string, key: string, action: FulfillmentAction): Promise<Reservation> {
     async function apply(tx: InventoryTransaction) {
       const initial = await find(tx, who.merchant, orderId);
       if (!initial.confirmed || (initial.planId && action.type === "cancel")) throw conflict("PLAN_REQUIRED");

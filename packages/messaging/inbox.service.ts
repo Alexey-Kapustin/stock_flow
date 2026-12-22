@@ -1,22 +1,23 @@
-import { type Db, identifier, json, lock, type Tx } from "@configuration/database";
+import { type Db, identifier, json, lock } from "@configuration/database";
 import { DATABASE, SERVICE_NAME } from "@configuration/tokens";
-import { deadLettersTopic, type Event, envelope } from "@contracts";
+import { deadLettersTopic, envelope } from "@contracts";
+import { decodeEvent } from "@contracts/events";
+import { EventHandler } from "@messaging/event-handler";
 import { enqueue } from "@messaging/index";
 import { Inject, Injectable } from "@nestjs/common";
 import type { KafkaContext } from "@nestjs/microservices";
 import { eventCount, log, span } from "@observability";
 import { sql } from "kysely";
 
-type Handler = (tx: Tx, event: Event) => Promise<void>;
-
 @Injectable()
 export class InboxService {
   constructor(
+    @Inject(EventHandler) private readonly handler: EventHandler,
     @Inject(DATABASE) private readonly db: Db,
     @Inject(SERVICE_NAME) private readonly service: string,
   ) {}
 
-  async consume(context: KafkaContext, handle: Handler) {
+  async consume(context: KafkaContext) {
     const { db, service } = this;
     const message = context.getMessage();
     const raw = message.value?.toString() ?? "";
@@ -36,9 +37,12 @@ export class InboxService {
             () =>
               db.transaction().execute(async (tx) => {
                 const result = await sql`
-              insert into inbox values (${event.eventId}, now()) on conflict do nothing
-            `.execute(tx);
-                if (result.numAffectedRows === 1n) await handle(tx, event);
+                  insert into inbox values (${event.eventId}, now()) on conflict do nothing
+                `.execute(tx);
+                if (result.numAffectedRows === 1n) {
+                  const decoded = decodeEvent(event);
+                  if (decoded) await this.handler.handle(tx, decoded);
+                }
               }),
             headers,
           );
@@ -64,6 +68,7 @@ export class InboxService {
     log("error", "event moved to dead letter queue", { id, service, error: failure });
   }
 }
+
 function safeJson(raw: string): unknown {
   try {
     return JSON.parse(raw);

@@ -1,5 +1,6 @@
 import { conflict } from "@configuration/errors";
 import type { ReturnedStock, TransferCommand } from "@contracts/network";
+import type { OperationResult } from "@contracts/responses";
 import { InventoryRepository } from "@inventory/repositories/inventory.repository";
 import { checkCapacity, type StorageLimit } from "@inventory/services/capacity";
 import { type Actor, point } from "@inventory/services/types";
@@ -8,7 +9,7 @@ import { Inject, Injectable } from "@nestjs/common";
 @Injectable()
 export class LogisticsService {
   constructor(@Inject(InventoryRepository) private readonly store: InventoryRepository) {}
-  transferStock(who: Actor, key: string, body: TransferCommand) {
+  transferStock(who: Actor, key: string, body: TransferCommand): Promise<OperationResult> {
     const { merchant, actor } = who;
     const { from, to, location, transferId, action } = body;
     return this.store.transaction((tx) =>
@@ -42,7 +43,7 @@ export class LogisticsService {
     );
   }
 
-  returned(who: Actor, key: string, body: ReturnedStock, limits: StorageLimit[]) {
+  returned(who: Actor, key: string, body: ReturnedStock, limits: StorageLimit[]): Promise<OperationResult> {
     const { merchant, actor } = who;
     const { warehouseId: warehouse, action, orderId, returnId } = body;
     const incoming = action === "QUARANTINE";

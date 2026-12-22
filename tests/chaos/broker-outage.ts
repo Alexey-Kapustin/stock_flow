@@ -4,7 +4,7 @@ import type { Balance } from "@simulator";
 import { client, until } from "@testing/client";
 
 const [mode, runId] = Bun.argv.slice(2);
-if (!runId || !["before", "after"].includes(mode)) throw Error("Use before|after with a run ID");
+if (!mode || !runId || !["before", "after"].includes(mode)) throw Error("Use before|after with a run ID");
 const api = client("M-02");
 const sku = "MS-01";
 const file = Bun.file(`/tmp/stockflow-outage-${runId}.json`);

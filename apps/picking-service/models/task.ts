@@ -10,7 +10,14 @@ export function taskFor(snapshot: Reservation): Task {
   };
 }
 
-export const taskView = (row: Task) => ({
+export type TaskView = Reservation &
+  Pick<Task, "taskId" | "shipmentId"> & {
+    partId?: string;
+    assignmentVersion: number;
+    kind: "RETURN" | "PICK";
+  };
+
+export const taskView = (row: Task): TaskView => ({
   ...row.snapshot,
   ...(row.snapshot.parentId ? { orderId: row.snapshot.parentId, partId: row.snapshot.orderId } : {}),
   assignmentVersion: 2,

@@ -29,7 +29,7 @@ function receiving(tx: Tx): ReceivingTransaction {
         where merchant = ${merchant} and warehouse = ${receipt.warehouseId} and document = ${receipt.supplierDocument}`.execute(
           tx,
         )
-      ).rows[0];
+      ).rows.at(0);
     },
     async create(merchant, payload, hash) {
       const id = identifier("RCV");
@@ -41,7 +41,7 @@ function receiving(tx: Tx): ReceivingTransaction {
       return (
         await sql<ReceiptRecord>`select id, fingerprint, warehouse, status from receipts
         where merchant = ${merchant} and id = ${id} for update`.execute(tx)
-      ).rows[0];
+      ).rows.at(0);
     },
     async placed(merchant, id, status) {
       await sql`update receipts set status = ${status} where merchant = ${merchant} and id = ${id}`.execute(tx);

@@ -1,6 +1,7 @@
-import type { Db } from "@configuration/database";
+import { type Db, requiredRow } from "@configuration/database";
 import { DATABASE, SERVICE_NAME } from "@configuration/tokens";
-import { deadLettersTopic, eventsTopic } from "@contracts";
+import { deadLettersTopic, type Envelope, eventsTopic } from "@contracts";
+import type { DeadLetter } from "@contracts/events";
 import { periodic } from "@messaging/index";
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 import { eventCount, outboxAge, span, stateSize, traceHeaders } from "@observability";
@@ -11,7 +12,7 @@ type OutboxRow = {
   position: string;
   topic: string;
   message_key: string;
-  payload: unknown;
+  payload: Envelope | DeadLetter;
   headers: Record<string, string>;
 };
 
@@ -58,11 +59,11 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
       }
       return db.transaction().execute(async (tx) => {
         if (
-          !(
+          !requiredRow(
             await sql<{
               locked: boolean;
-            }>`select pg_try_advisory_xact_lock(hashtext(current_schema()), 109) as locked`.execute(tx)
-          ).rows[0].locked
+            }>`select pg_try_advisory_xact_lock(hashtext(current_schema()), 109) as locked`.execute(tx),
+          ).locked
         ) {
           return false;
         }
@@ -96,13 +97,13 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
       }
     });
     const metrics = periodic("outbox metrics failed", 2000, async () => {
-      const {
-        rows: [row],
-      } = await sql<{ count: string; oldest: number; dlq: string }>`
+      const row = requiredRow(
+        await sql<{ count: string; oldest: number; dlq: string }>`
       select count(*) as count, coalesce(extract(epoch from (clock_timestamp() - min(created_at))), 0)::float8 as oldest,
         (select count(*) from dead_letters where replayed_at is null) as dlq
       from outbox where published_at is null
-    `.execute(db);
+    `.execute(db),
+      );
       stateSize.set({ state: "outbox_pending" }, Number(row.count));
       stateSize.set({ state: "dead_letters" }, Number(row.dlq));
       outboxAge.set(row.oldest);

@@ -1,18 +1,24 @@
 import { randomUUID } from "node:crypto";
-import { fingerprint } from "@contracts/fingerprint";
-
-export { fingerprint } from "@contracts/fingerprint";
-
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { conflict } from "@configuration/errors";
+import { fingerprint } from "@contracts/fingerprint";
+import type { JsonObject, JsonValue } from "@contracts/json";
 import { Kysely, PostgresDialect, sql, type Transaction } from "kysely";
 import { Pool } from "pg";
+
+export { fingerprint };
 
 export type Db = Kysely<Record<string, never>>;
 export type Tx = Transaction<Record<string, never>>;
 export const identifier = (prefix: string) => `${prefix}-${randomUUID()}`;
-export const json = (value: unknown) => sql`${JSON.stringify(value)}::jsonb`;
+export const json = (value: JsonValue) => sql`${JSON.stringify(value)}::jsonb`;
+
+export function requiredRow<T>(result: { rows: T[] }): T {
+  const [row] = result.rows;
+  if (row === undefined) throw new Error("Expected a row from PostgreSQL");
+  return row;
+}
 
 export function database() {
   const connectionString = process.env.DATABASE_URL;
@@ -51,12 +57,12 @@ export async function lock(tx: Tx, namespace: string, parts: readonly string[]) 
     tx,
   );
 }
-export async function once<T>(
+export async function once<T extends JsonValue>(
   tx: Tx,
   merchant: string,
   kind: string,
   key: string,
-  payload: unknown,
+  payload: JsonObject,
   run: () => Promise<T>,
 ): Promise<T> {
   await lock(tx, "command", [merchant, kind, key]);

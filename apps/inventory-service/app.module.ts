@@ -2,6 +2,7 @@ import { CommandsController } from "@inventory/controllers/commands.controller";
 import { InventoryController } from "@inventory/controllers/inventory.controller";
 import { InventoryRepository } from "@inventory/repositories/inventory.repository";
 import { LedgerRepository } from "@inventory/repositories/ledger.repository";
+import { InventoryQueryService } from "@inventory/services/inventory-query.service";
 import { LogisticsService } from "@inventory/services/logistics.service";
 import { PlansService } from "@inventory/services/plans.service";
 import { StockReceivingService } from "@inventory/services/receiving.service";
@@ -15,6 +16,7 @@ import { Module } from "@nestjs/common";
   providers: [
     InventoryRepository,
     LedgerRepository,
+    InventoryQueryService,
     LogisticsService,
     PlansService,
     StockReceivingService,

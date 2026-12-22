@@ -17,9 +17,13 @@ const routes = {
   analytics: "analytics",
 } as const;
 export function route(path: string) {
-  const segments = path.split("?")[0].split("/");
+  const segments = path.split("?")[0]?.split("/") ?? [];
   const resource = segments[2];
-  if (!Object.hasOwn(routes, resource) || segments.slice(2).some((p) => !/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/.test(p))) {
+  if (
+    !resource ||
+    !Object.hasOwn(routes, resource) ||
+    segments.slice(2).some((p) => !/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/.test(p))
+  ) {
     throw missing("NOT_FOUND");
   }
   if (resource === "shipments" && segments[4] === "pack") return "packing";

@@ -18,6 +18,7 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "suspicious": { "noExplicitAny": "error" },
       "style": {
         "useTemplate": "off",
         "noNonNullAssertion": "off"

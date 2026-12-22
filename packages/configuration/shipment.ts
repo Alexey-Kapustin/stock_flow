@@ -1,15 +1,16 @@
-import type { Product } from "@algorithms/bin-packing";
 import { missing } from "@configuration/errors";
 import { internal } from "@configuration/http";
-import type { FulfillmentAction, Reservation } from "@contracts";
+import { type FulfillmentAction, reservation } from "@contracts";
 import type { Actor } from "@contracts/documents";
+import { product } from "@contracts/responses";
 import { Injectable } from "@nestjs/common";
 
 @Injectable()
 export class ShipmentClient {
   async reservation(who: Actor, id: string) {
     if (!id.startsWith("SHP-")) throw missing("SHIPMENT_NOT_FOUND");
-    const row = await internal<Reservation>(
+    const row = await internal(
+      reservation,
       "inventory",
       "/internal/reservations/" + id.slice(4),
       who.merchant,
@@ -19,7 +20,8 @@ export class ShipmentClient {
     return row;
   }
   private change(who: Actor, id: string, key: string, body: FulfillmentAction) {
-    return internal<Reservation>(
+    return internal(
+      reservation,
       "inventory",
       `/internal/reservations/${id.slice(4)}/actions`,
       who.merchant,
@@ -29,7 +31,7 @@ export class ShipmentClient {
   }
 
   products(who: Actor) {
-    return internal<Product[]>("catalog", "/internal/products", who.merchant, who.actor);
+    return internal(product.array(), "catalog", "/internal/products", who.merchant, who.actor);
   }
   pack(who: Actor, id: string, key: string) {
     return this.change(who, id, key, { type: "pack", station: "DOCK-2" });

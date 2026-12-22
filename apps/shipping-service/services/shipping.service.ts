@@ -3,13 +3,14 @@ import { conflict, missing } from "@configuration/errors";
 import { ShipmentClient } from "@configuration/shipment";
 import type { Reservation } from "@contracts";
 import type { Actor, DocumentTransaction } from "@contracts/documents";
-import type { Shipment, Tracking } from "@contracts/network";
+import { shipment as shipmentSchema, type Tracking } from "@contracts/network";
+import type { ShipmentResult } from "@contracts/responses";
 import { Inject, Injectable } from "@nestjs/common";
 import { advance, dispatched } from "@shipping/models/shipment";
 
 export async function recordDispatch(tx: DocumentTransaction, merchant: string, row: Reservation) {
   const shipment = dispatched(row);
-  const old = await tx.get<Shipment>(merchant, shipment.shipmentId);
+  const old = await tx.get(merchant, shipment.shipmentId, shipmentSchema);
   if (old) return old;
   await tx.save(merchant, shipment.shipmentId, shipment);
   return shipment;
@@ -21,8 +22,8 @@ export class ShippingService {
     @Inject(DocumentsRepository) private readonly store: DocumentsRepository,
     @Inject(ShipmentClient) private readonly api: ShipmentClient,
   ) {}
-  async get(who: Actor, id: string) {
-    const row = await this.store.read<Shipment>(who.merchant, id);
+  async get(who: Actor, id: string): Promise<ShipmentResult> {
+    const row = await this.store.read(who.merchant, id, shipmentSchema);
     if (!row)
       return this.api.reservation(who, id).then((r) => ({ ...r, shipmentId: id, orderId: r.parentId ?? r.orderId }));
     if (who.warehouse && row.warehouseId !== who.warehouse) throw missing("SHIPMENT_NOT_FOUND");
@@ -42,7 +43,7 @@ export class ShippingService {
     const { merchant } = who;
     return this.store.transaction((tx) =>
       tx.once(merchant, "track", key, { id, body, actor: who.actor }, async () => {
-        const row = await tx.get<Shipment>(merchant, id);
+        const row = await tx.get(merchant, id, shipmentSchema);
         if (!row || row.warehouseId !== who.warehouse) throw missing("SHIPMENT_NOT_FOUND");
         if (row.carrier !== body.carrier) throw conflict("CARRIER_MISMATCH");
         return tx.once(merchant, "tracking-" + body.carrier, body.eventId, { id, body }, async () => {

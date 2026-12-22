@@ -6,7 +6,7 @@ import { PickingClient } from "@picking/clients/picking.client";
 import { taskView } from "@picking/models/task";
 import { TasksRepository } from "@picking/repositories/tasks.repository";
 import { pickingRoute } from "@picking/services/route";
-import type { Actor, TaskKind } from "@picking/services/types";
+import type { Actor, ScanResult, TaskKind } from "@picking/services/types";
 
 @Injectable()
 export class PickingService {
@@ -54,7 +54,7 @@ export class PickingService {
   async sync(who: Actor, id: string, key: string, body: Sync) {
     const task = taskView(await this.find(who, "task", id));
     return this.tasks.once(who.merchant, "sync", key, { id, actor: who.actor, body }, async () => {
-      const results = [];
+      const results: ScanResult[] = [];
       for (const entry of body.scans) {
         const { sequence, ...scan } = entry;
         try {

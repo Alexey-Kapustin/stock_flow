@@ -57,7 +57,13 @@ curl -X POST http://127.0.0.1:3000/v1/orders \
 
 ## Как читать код
 
-Начните с [границ сервисов](docs/adr/001-service-boundaries.md). В каждом приложении `main.ts` собирает зависимости, `adapters/*.controller.ts` разбирают HTTP, `application/` содержит прикладные сценарии и интерфейсы, `domain/` — правила, `adapters/` — SQL и клиенты. Независимые алгоритмы находятся в `algorithms/`. Тест архитектуры запрещает зависимость домена и сценариев от HTTP, Kafka и PostgreSQL.
+У каждого приложения есть `main.ts` для запуска и `app.module.ts` для регистрации контроллеров и провайдеров NestJS. Зависимости передаются через конструкторы с `@Inject`. Общий [RuntimeModule](packages/configuration/runtime.module.ts) предоставляет имя сервиса и подключение к базе приложения, если она нужна.
+
+Пример пути запроса в [Order](apps/order-service) можно проследить от [OrdersController](apps/order-service/controllers/orders.controller.ts) через [OrdersService](apps/order-service/services/orders.service.ts) до [OrdersRepository](apps/order-service/repositories/orders.repository.ts). Контроллеры проверяют входные данные и права, сервисы выполняют операции, репозитории обращаются к PostgreSQL. В `clients/` находятся HTTP-клиенты соседних сервисов, в `workers/` фоновые задачи. Правила предметной области вынесены в `models/`, общие алгоритмы в `algorithms/`.
+
+События Kafka принимает [EventsController](packages/messaging/events.controller.ts) через `@EventPattern` из `@nestjs/microservices`. [InboxService](packages/messaging/inbox.service.ts) проверяет событие и вызывает обработчик конкретного приложения в той же транзакции, где фиксирует идентификатор события. [OutboxService](packages/messaging/outbox.service.ts) публикует накопленные сообщения через KafkaJS и отмечает их отправленными после подтверждения брокера. Синхронные запросы остаются на HTTP.
+
+Подробнее о [границах сервисов и распределении заказов](docs/adr/001-service-boundaries.md).
 
 ## Проверки
 

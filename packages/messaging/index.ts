@@ -1,5 +1,6 @@
 import { type Db, identifier, json, type Tx } from "@configuration/database";
-import { type Event, envelope, eventsTopic } from "@contracts";
+import { type Envelope, type Event, envelope, eventsTopic, type NewEvent } from "@contracts";
+import type { DeadLetter } from "@contracts/events";
 import { log, traceHeaders } from "@observability";
 import { sql } from "kysely";
 
@@ -28,7 +29,7 @@ export async function enqueue(
   topic: string,
   key: string,
   eventId: string,
-  payload: unknown,
+  payload: Event | Envelope | DeadLetter,
   headers = traceHeaders(),
 ) {
   await sql`
@@ -38,7 +39,7 @@ export async function enqueue(
   `.execute(tx);
 }
 
-export async function publish(tx: Tx, event: Omit<Event, "eventId" | "occurredAt">) {
+export async function publish(tx: Tx, event: NewEvent) {
   const full = { ...event, eventId: identifier("evt"), occurredAt: new Date().toISOString() };
   await enqueue(tx, eventsTopic, full.aggregateId, full.eventId, full);
 }

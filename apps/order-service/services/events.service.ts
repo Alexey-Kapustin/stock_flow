@@ -1,6 +1,6 @@
 import type { Tx } from "@configuration/database";
 import type { Event } from "@contracts";
-import type { EventHandler } from "@messaging/events.controller";
+import type { EventHandler } from "@messaging/event-handler";
 import { reservationUpdate } from "@messaging/reservation";
 import { Injectable } from "@nestjs/common";
 import { fulfillmentTime } from "@observability";

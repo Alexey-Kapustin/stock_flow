@@ -1,48 +1,15 @@
 import "reflect-metadata";
-import { type Db, database, migrate } from "@configuration/database";
+import { database, migrate } from "@configuration/database";
 import { Failure } from "@configuration/errors";
-import { DATABASE, SERVICE_NAME } from "@configuration/tokens";
+import { RuntimeModule } from "@configuration/runtime.module";
 import { connectKafka } from "@messaging/kafka";
-import {
-  Controller,
-  Get,
-  Global,
-  type INestApplication,
-  Inject,
-  Module,
-  Optional,
-  Res,
-  type Type,
-} from "@nestjs/common";
+import type { INestApplication, Type } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
-import { httpDuration, log, logger, registry, telemetry } from "@observability";
+import { httpDuration, log, logger, telemetry } from "@observability";
 import { context, isSpanContextValid, propagation, SpanStatusCode, trace } from "@opentelemetry/api";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { sql } from "kysely";
-
-@Controller()
-class OperationsController {
-  constructor(
-    @Inject(SERVICE_NAME) private readonly name: string,
-    @Optional() @Inject(DATABASE) private readonly db?: Db,
-  ) {}
-  @Get("health")
-  async health() {
-    if (this.db) await sql`select 1`.execute(this.db);
-    return { service: this.name, status: "ok" };
-  }
-  @Get("metrics")
-  metrics(@Res({ passthrough: true }) reply: FastifyReply) {
-    reply.type(registry.contentType);
-    return registry.metrics();
-  }
-}
-
-@Global()
-@Module({ controllers: [OperationsController] })
-class RuntimeModule {}
 
 type Options = { migrations?: string; kafkaGroup?: string };
 export async function bootstrap(name: string, appModule: Type, options: Options = {}) {
@@ -51,14 +18,8 @@ export async function bootstrap(name: string, appModule: Type, options: Options 
   try {
     if (!process.env.INTERNAL_TOKEN) throw Error("INTERNAL_TOKEN is required");
     if (db && options.migrations) await migrate(db, options.migrations);
-    const providers = [{ provide: SERVICE_NAME, useValue: name }, ...(db ? [{ provide: DATABASE, useValue: db }] : [])];
     const app = await NestFactory.create<NestFastifyApplication>(
-      {
-        module: RuntimeModule,
-        imports: [appModule],
-        providers,
-        exports: providers,
-      },
+      RuntimeModule.register(name, appModule, db),
       new FastifyAdapter({ loggerInstance: logger, disableRequestLogging: true }),
       { logger: false, abortOnError: false },
     );

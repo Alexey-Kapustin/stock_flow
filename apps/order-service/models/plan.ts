@@ -1,4 +1,4 @@
-import { type Demand, pickingTaskId, type Reservation, shipmentId } from "@contracts";
+import { type Demand, pickingTaskId, type Reservation, type ReservationState, shipmentId } from "@contracts";
 
 export type Part = { partId: string; warehouseId: string; items: Demand[] };
 export type Plan = { planId: string; attempt: number; cost: number; parts: Part[] };
@@ -8,7 +8,7 @@ export type Shipment = Part & {
   shipmentId: string;
   reservationId: string;
   version: number;
-  status: string;
+  status: Exclude<ReservationState, "ACTIVE"> | "PLANNED" | "IN_TRANSIT" | "DELIVERED";
   carrier: string | null;
   trackingNumber?: string;
 };
@@ -26,7 +26,7 @@ export function shipment(part: Part, reservation: Reservation): Shipment {
   };
 }
 
-export function aggregate(states: string[]) {
+export function aggregate(states: Shipment["status"][]) {
   if (states.every((s) => s === "DELIVERED")) return "DELIVERED";
   const shipped = states.filter((s) => ["SHIPPED", "IN_TRANSIT", "DELIVERED"].includes(s)).length;
   if (shipped) return shipped === states.length ? "SHIPPED" : "PARTIALLY_SHIPPED";

@@ -1,6 +1,11 @@
 import { internalAuth, key, parse } from "@configuration/http";
 import { fulfillmentAction, id, planCommand, putawayCommand, receiptCommand, reserveCommand } from "@contracts";
 import { returnedStock, transferCommand } from "@contracts/network";
+import { InventoryQueryService } from "@inventory/services/inventory-query.service";
+import { LogisticsService } from "@inventory/services/logistics.service";
+import { PlansService } from "@inventory/services/plans.service";
+import { StockReceivingService } from "@inventory/services/receiving.service";
+import { ReservationsService } from "@inventory/services/reservations.service";
 import { Controller, Get, Inject, Param, Post, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -12,16 +17,10 @@ const storage = z.object({
   skus: z.record(id, z.object({ weight: z.number().positive(), volume: z.number().positive() })),
 });
 
-import { LedgerRepository } from "@inventory/repositories/ledger.repository";
-import { LogisticsService } from "@inventory/services/logistics.service";
-import { PlansService } from "@inventory/services/plans.service";
-import { StockReceivingService } from "@inventory/services/receiving.service";
-import { ReservationsService } from "@inventory/services/reservations.service";
-
 @Controller()
 export class CommandsController {
   constructor(
-    @Inject(LedgerRepository) private readonly ledger: LedgerRepository,
+    @Inject(InventoryQueryService) private readonly queries: InventoryQueryService,
     @Inject(StockReceivingService) private readonly receiving: StockReceivingService,
     @Inject(ReservationsService) private readonly reservations: ReservationsService,
     @Inject(PlansService) private readonly plans: PlansService,
@@ -52,12 +51,12 @@ export class CommandsController {
 
   @Get("internal/operations/:order")
   operations(@Req() req: FastifyRequest, @Param("order") value: string) {
-    return this.ledger.operations(internalAuth(req).merchant, parse(id, value));
+    return this.queries.operations(internalAuth(req).merchant, parse(id, value));
   }
 
   @Get("internal/availability")
   available(@Req() req: FastifyRequest) {
-    return this.ledger.availability(internalAuth(req).merchant);
+    return this.queries.availability(internalAuth(req).merchant);
   }
 
   @Post("internal/plans")

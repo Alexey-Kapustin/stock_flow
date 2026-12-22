@@ -1,4 +1,4 @@
-import { type Db, identifier, lock, once, type Tx } from "@configuration/database";
+import { type Db, identifier, lock, once, requiredRow, type Tx } from "@configuration/database";
 import { conflict } from "@configuration/errors";
 import { DATABASE } from "@configuration/tokens";
 import type { ReservationLine } from "@contracts";
@@ -8,7 +8,11 @@ import { publish } from "@messaging";
 import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "kysely";
 
-type PgReservation = Omit<ReservationRecord, "expiresAt"> & { expiresAt: Date };
+type PgReservation = Omit<ReservationRecord, "expiresAt" | "planId" | "parentId"> & {
+  expiresAt: Date;
+  planId: string | null;
+  parentId: string | null;
+};
 const selection = sql`reservation_id as "reservationId", order_id as "orderId", warehouse as "warehouseId",
   expires_at as "expiresAt", (not pinned and expires_at <= clock_timestamp()) as expired, confirmed, parent_id as "parentId", plan_id as "planId", state, version, worker, tote, carrier, offline`;
 const record = (row: PgReservation): ReservationRecord => ({
@@ -77,6 +81,7 @@ function transaction(tx: Tx): InventoryTransaction {
           clock_timestamp() + ${ttl} * interval '1 second', 'ACTIVE', 1, ${allocation?.parentId ?? null}, ${allocation?.planId ?? null}, ${!allocation})
         returning ${selection}
       `.execute(tx);
+      if (!row) throw Error("Reservation missing after insert");
       return record(row);
     },
     async addDemand(reservationId, item) {
@@ -108,12 +113,16 @@ function transaction(tx: Tx): InventoryTransaction {
     },
     async toteInUse(warehouse, tote) {
       await lock(tx, "tote", [warehouse, tote]);
-      const { rows } = await sql`select 1 from reservations where warehouse = ${warehouse} and tote = ${tote}
+      const { rows } = await sql<{
+        present: number;
+      }>`select 1 as present from reservations where warehouse = ${warehouse} and tote = ${tote}
         and state in ('PICKING', 'EXCEPTION', 'PICKED', 'PACKED', 'CANCELLING')`.execute(tx);
       return rows.length > 0;
     },
     async wasPacked(merchant, orderId) {
-      const { rows } = await sql`select 1 from stock_movements where merchant = ${merchant}
+      const { rows } = await sql<{
+        present: number;
+      }>`select 1 as present from stock_movements where merchant = ${merchant}
         and order_id = ${orderId} and kind = 'PACK' limit 1`.execute(tx);
       return rows.length > 0;
     },
@@ -131,10 +140,10 @@ function transaction(tx: Tx): InventoryTransaction {
       return record(row);
     },
     async expiration(scope, item) {
-      return (
+      return requiredRow(
         await sql<{ expires_at: Date | null }>`select expires_at from lots where merchant=${scope.merchant}
-        and warehouse=${scope.warehouse} and sku=${item.sku} and lot=${item.lot}`.execute(tx)
-      ).rows[0].expires_at;
+        and warehouse=${scope.warehouse} and sku=${item.sku} and lot=${item.lot}`.execute(tx),
+      ).expires_at;
     },
     async putLot(scope, lot, expiration) {
       await sql`insert into lots (merchant, warehouse, sku, lot, expires_at)
@@ -146,6 +155,7 @@ function transaction(tx: Tx): InventoryTransaction {
         select expires_at is not distinct from ${expiration}::timestamptz as matches from lots
         where merchant = ${scope.merchant} and warehouse = ${scope.warehouse} and sku = ${lot.sku} and lot = ${lot.lot}
       `.execute(tx);
+      if (!row) throw Error("Lot missing after insert");
       return row.matches;
     },
     async addReceiptLine(merchant, receiptId, line) {
@@ -161,10 +171,10 @@ function transaction(tx: Tx): InventoryTransaction {
       );
     },
     async receiptComplete(merchant, receiptId) {
-      return (
+      return requiredRow(
         await sql<{ complete: boolean }>`select not exists(select 1 from receipt_lines where merchant = ${merchant}
-        and receipt_id = ${receiptId} and remaining > 0) as complete`.execute(tx)
-      ).rows[0].complete;
+        and receipt_id = ${receiptId} and remaining > 0) as complete`.execute(tx),
+      ).complete;
     },
     async occupied(warehouse, location) {
       return (
@@ -183,7 +193,7 @@ function transaction(tx: Tx): InventoryTransaction {
         await sql<import("@inventory/services/types").Dispute>`
         select merchant, warehouse, sku, lot, location, quantity, order_id as "orderId" from stock_disputes
         where merchant = ${merchant} and id = ${id}`.execute(tx)
-      ).rows[0];
+      ).rows.at(0);
     },
     async resolveDispute(id) {
       return changed(

@@ -1,4 +1,5 @@
-export type Operation = { operationId: string; kind: string; quantity: number };
+import type { Operation } from "@contracts/responses";
+
 const rates = new Map([
   ["SHIP", 15000],
   ["RESTOCK", 3000],
@@ -27,3 +28,5 @@ export function reconcile(lines: Charge[], ledger: Operation[]) {
     )
   );
 }
+
+export type InvoiceLine = Charge & { source: string };

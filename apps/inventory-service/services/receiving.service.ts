@@ -1,5 +1,6 @@
 import { conflict, missing } from "@configuration/errors";
 import { type putawayCommand, quarantineLocation, type receiptCommand, receivingLocation } from "@contracts";
+import type { PutawayResult, ReceiveResult } from "@contracts/responses";
 import { InventoryRepository } from "@inventory/repositories/inventory.repository";
 import { checkCapacity, type StorageLimit } from "@inventory/services/capacity";
 import { type Actor, point } from "@inventory/services/types";
@@ -9,10 +10,10 @@ import type { z } from "zod";
 @Injectable()
 export class StockReceivingService {
   constructor(@Inject(InventoryRepository) private readonly store: InventoryRepository) {}
-  receive(who: Actor, key: string, body: z.infer<typeof receiptCommand>) {
+  receive(who: Actor, key: string, body: z.infer<typeof receiptCommand>): Promise<ReceiveResult> {
     const scope = { merchant: who.merchant, warehouse: body.receipt.warehouseId };
     return this.store.transaction((tx) =>
-      tx.once(who.merchant, "receive", key, body, async () => {
+      tx.once<ReceiveResult>(who.merchant, "receive", key, body, async () => {
         await tx.lockStock(scope);
         const ctx = { ...scope, actor: who.actor, operation: tx.identify("op"), receiptId: body.receiptId };
         for (const line of body.receipt.items) {
@@ -49,10 +50,15 @@ export class StockReceivingService {
     );
   }
 
-  putaway(who: Actor, key: string, body: z.infer<typeof putawayCommand>, limits: StorageLimit[]) {
+  putaway(
+    who: Actor,
+    key: string,
+    body: z.infer<typeof putawayCommand>,
+    limits: StorageLimit[],
+  ): Promise<PutawayResult> {
     const scope = { merchant: who.merchant, warehouse: body.warehouseId };
     return this.store.transaction((tx) =>
-      tx.once(who.merchant, "putaway", key, body, async () => {
+      tx.once<PutawayResult>(who.merchant, "putaway", key, body, async () => {
         await tx.lockPutaway(scope.warehouse);
         await tx.lockStock(scope);
         const ctx = { ...scope, actor: who.actor, operation: tx.identify("op"), receiptId: body.receiptId };

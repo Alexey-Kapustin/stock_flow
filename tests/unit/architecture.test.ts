@@ -3,12 +3,28 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { missingDemand, scanLine } from "@inventory/models/reservation";
 
-test("domain and application do not import infrastructure adapters", async () => {
-  const sources = new Bun.Glob("apps/*/{domain,application}/**/*.ts");
-  for await (const path of sources.scan({ cwd: resolve(import.meta.dir, "../..") })) {
-    const source = await readFile(resolve(import.meta.dir, "../..", path), "utf8");
+const root = resolve(import.meta.dir, "../..");
+
+for (const pattern of ["apps/*/models/**/*.ts", "algorithms/**/*.ts"]) {
+  test(`${pattern} stays independent of Nest and infrastructure`, async () => {
+    const paths = Array.from(new Bun.Glob(pattern).scanSync({ cwd: root }));
+    expect(paths.length).toBeGreaterThan(0);
+    for (const path of paths) {
+      const source = await readFile(resolve(root, path), "utf8");
+      expect(source, path).not.toMatch(
+        /from\s+["'](?:@nestjs|kafkajs|kysely|fastify|pg["']|@messaging|@observability|@configuration\/(?:http|database)|[^"']*\/(?:controllers|repositories|clients|workers)\/)/,
+      );
+    }
+  });
+}
+
+test("HTTP controllers delegate storage and network access to services", async () => {
+  const paths = Array.from(new Bun.Glob("apps/*/controllers/**/*.ts").scanSync({ cwd: root }));
+  expect(paths.length).toBeGreaterThan(0);
+  for (const path of paths) {
+    const source = await readFile(resolve(root, path), "utf8");
     expect(source, path).not.toMatch(
-      /from\s+["'](?:@nestjs|kafkajs|kysely|fastify|pg["']|[^"']*(?:\/adapters\/|configuration\/(?:http|database)|packages\/(?:messaging|observability)))/,
+      /from\s+["'](?:kysely|pg["']|kafkajs|undici|@configuration\/(?:database|documents)|[^"']*\/(?:repositories|clients)\/)/,
     );
   }
 });

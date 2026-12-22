@@ -1,4 +1,4 @@
-import type { Db } from "@configuration/database";
+import { type Db, requiredRow } from "@configuration/database";
 import { periodic } from "@messaging";
 import { stateSize } from "@observability";
 import { sql } from "kysely";
@@ -13,6 +13,6 @@ export function monitor(db: Db) {
     const disputes = await sql<{
       count: string;
     }>`select count(*) from stock_disputes where resolved_at is null`.execute(db);
-    stateSize.set({ state: "open_recounts" }, Number(disputes.rows[0].count));
+    stateSize.set({ state: "open_recounts" }, Number(requiredRow(disputes).count));
   });
 }

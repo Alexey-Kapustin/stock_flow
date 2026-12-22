@@ -1,4 +1,4 @@
-import { type Event, type Reservation, readyPlan, reservation } from "@contracts";
+import { type Event, type Reservation, reservation } from "@contracts";
 import { taskFor } from "@picking/models/task";
 import type { Projection } from "@picking/services/types";
 
@@ -21,7 +21,7 @@ export async function projectTask(
     });
   }
   if (event.type === "order.plan.ready.v1") {
-    const plan = readyPlan.parse(event.data);
+    const plan = event.data;
     for (const row of plan.reservations) {
       if (row.planId !== plan.planId || row.parentId !== event.correlationId) throw Error("Invalid plan event");
       const version = await tx.lockVersion(event.merchantId, row.orderId);

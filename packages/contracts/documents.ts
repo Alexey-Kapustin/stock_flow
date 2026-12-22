@@ -1,13 +1,15 @@
-import type { Event } from "@contracts/index";
+import type { NewEvent } from "@contracts/index";
+import type { JsonValue, Once } from "@contracts/json";
+import type { z } from "zod";
 
 export type Actor = { merchant: string; actor: string; warehouse?: string };
 export interface DocumentTransaction {
-  once<T>(merchant: string, kind: string, key: string, payload: unknown, run: () => Promise<T>): Promise<T>;
-  get<T>(merchant: string, id: string): Promise<T | undefined>;
-  save(merchant: string, id: string, document: unknown): Promise<void>;
-  publish(event: Omit<Event, "eventId" | "occurredAt">): Promise<void>;
+  once: Once;
+  get<T extends JsonValue>(merchant: string, id: string, schema: z.ZodType<T>): Promise<T | undefined>;
+  save(merchant: string, id: string, document: JsonValue): Promise<void>;
+  publish(event: NewEvent): Promise<void>;
 }
 export interface Documents {
   transaction<T>(work: (tx: DocumentTransaction) => Promise<T>): Promise<T>;
-  read<T>(merchant: string, id: string): Promise<T | undefined>;
+  read<T extends JsonValue>(merchant: string, id: string, schema: z.ZodType<T>): Promise<T | undefined>;
 }

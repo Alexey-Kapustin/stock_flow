@@ -1,15 +1,17 @@
-import type { AllocationRequest, Event, PlanCommand, Proposal, Reservation, ReserveCommand } from "@contracts";
+import type { AllocationRequest, NewEvent, OrderStatus, PlanCommand, Reservation, ReserveCommand } from "@contracts";
+import type { Once } from "@contracts/json";
+import type { AllocationResult, PlanResult, ReserveResult } from "@contracts/responses";
 import type { OrderInput } from "@order/models/order";
 import type { Allocation, Progress } from "@order/models/plan";
 
 export type Actor = { merchant: string; actor: string; warehouse?: string };
 export type Row = {
-  status: string;
+  status: OrderStatus;
   version: number;
   created_at: Date;
   warehouse: string | null;
   allocation: Allocation | null;
-  request: OrderInput;
+  request: OrderInput | null;
 };
 export type Job = {
   orderId: string;
@@ -19,16 +21,16 @@ export type Job = {
   attempts: number;
   progress: Progress | null;
 };
-type Publish = (event: Omit<Event, "eventId" | "occurredAt">) => Promise<void>;
+type Publish = (event: NewEvent) => Promise<void>;
 export interface ProjectOrder {
   lock(merchant: string, orderId: string): Promise<Row | undefined>;
-  save(id: string, status: string, allocation: Allocation | null, reason?: string): Promise<number>;
+  save(id: string, status: OrderStatus, allocation: Allocation | null, reason?: string): Promise<number>;
   schedule(orderId: string, payload: Job["payload"], headers: Job["headers"], progress?: Progress): Promise<void>;
   publish: Publish;
 }
 export interface OrderTransaction extends ProjectOrder {
   identify(prefix: string): string;
-  once<T>(merchant: string, operation: string, key: string, payload: unknown, run: () => Promise<T>): Promise<T>;
+  once: Once;
   external(merchant: string, id: string): Promise<{ id: string; fingerprint: string } | undefined>;
   create(merchant: string, hash: string, order: OrderInput): Promise<string>;
   nextJob(): Promise<Job | undefined>;
@@ -38,10 +40,16 @@ export interface OrderTransaction extends ProjectOrder {
 }
 export type Detail = {
   warehouseId: string | null;
-  status: string;
+  status: OrderStatus;
   allocation: Allocation | null;
   items: OrderInput["items"];
-  shipments: unknown[];
+  orderId: string;
+  externalOrderId: string;
+  destination: NonNullable<OrderInput["destination"]> | null;
+  reason: string | null;
+  createdAt: Date;
+  shipBy: Date | null;
+  shipments: { shipmentId: string; carrier: string | null }[];
 };
 export interface Orders {
   transaction<T>(work: (tx: OrderTransaction) => Promise<T>): Promise<T>;
@@ -50,8 +58,8 @@ export interface Orders {
 }
 export interface Dependencies {
   cancel(who: Actor, orderId: string, key: string): Promise<Reservation>;
-  propose(job: Job, request: AllocationRequest): Promise<{ proposal: Proposal | null }>;
-  reserve(job: Job, command: ReserveCommand): Promise<{ status: "REJECTED" | "RESERVED"; reason?: string }>;
-  settle(who: Actor, command: PlanCommand): Promise<{ expired: boolean; reservations: Reservation[] }>;
-  retryLog(orderId: string, error: unknown): void;
+  propose(job: Job, request: AllocationRequest): Promise<AllocationResult>;
+  reserve(job: Job, command: ReserveCommand): Promise<ReserveResult>;
+  settle(who: Actor, command: PlanCommand): Promise<PlanResult>;
+  retryLog(orderId: string, error: string): void;
 }

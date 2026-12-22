@@ -125,18 +125,21 @@ export const fulfillmentAction = z.discriminatedUnion("type", [
 ]);
 export type FulfillmentAction = z.infer<typeof fulfillmentAction>;
 
-export const envelope = z.object({
-  eventId: id,
-  type: z.string().regex(/^[a-z.]+\.v1$/),
-  occurredAt: timestamp,
+const metadata = z.object({
   aggregateId: id,
-  aggregateVersion: z.number().int().positive(),
+  aggregateVersion: z.int().positive(),
   correlationId: id,
   causationId: id,
   merchantId: id,
-  data: z.unknown(),
 });
-export type Event = z.infer<typeof envelope>;
+export const envelope = metadata.extend({
+  eventId: id,
+  occurredAt: timestamp,
+  type: z.string().regex(/^[a-z.]+\.v1$/),
+  data: z.json(),
+});
+export type Envelope = z.infer<typeof envelope>;
+export type { Event, NewEvent } from "@contracts/events";
 export const eventsTopic = "stockflow.events.v1";
 export const deadLettersTopic = "stockflow.events.dlq.v1";
 
@@ -159,16 +162,39 @@ export const planCommand = z.strictObject({
   parts: z.array(id).min(1),
 });
 export const readyPlan = z.object({ planId: id, reservations: z.array(reservation).min(1) });
-export type ShippingRate = { warehouseId: string; cost: number; dispatchMinutes: number; distanceKm: number };
-export type Availability = { warehouseId: string; sku: string; quantity: number };
+export const shippingRate = z.object({
+  warehouseId: id,
+  cost: z.int().nonnegative(),
+  dispatchMinutes: z.int().nonnegative(),
+  distanceKm: z.int().nonnegative(),
+});
+export type ShippingRate = z.infer<typeof shippingRate>;
+export const availability = z.object({ warehouseId: id, sku: id, quantity: z.int().nonnegative() });
+export type Availability = z.infer<typeof availability>;
 export const demoWarehouses = [warehouseId, "WH-TUL-01", "WH-KLG-01"];
 
 export const pickingTaskId = (orderId: string) => `TSK-${orderId}`;
 export const shipmentId = (orderId: string) => `SHP-${orderId}`;
 export const orderStatus = (state: ReservationState) => (state === "ACTIVE" ? "RESERVED" : state);
 
+export const orderStatuses = z.enum([
+  "PENDING",
+  "REJECTED",
+  "ALLOCATING",
+  "MANUAL_REVIEW",
+  "FULFILLING",
+  "PARTIALLY_SHIPPED",
+  "DELIVERED",
+  ...reservationStates.options.map(orderStatus),
+]);
+export type OrderStatus = z.infer<typeof orderStatuses>;
+
 export type Demand = z.infer<typeof item>;
-export type Proposal = { cost: number; parts: { warehouseId: string; items: Demand[] }[] };
+export const proposal = z.object({
+  cost: z.int().nonnegative(),
+  parts: z.array(z.object({ warehouseId: id, items: order.shape.items })).min(1),
+});
+export type Proposal = z.infer<typeof proposal>;
 export type PlanCommand = z.infer<typeof planCommand>;
 export type ReserveCommand = z.infer<typeof reserveCommand>;
 export const allocationRequest = z.strictObject({

@@ -34,6 +34,7 @@ try {
     `,
       [id],
     );
+    assert.ok(row);
     return row;
   };
   await until(async () => {
@@ -48,6 +49,7 @@ try {
   `,
     [original.eventId],
   );
+  assert.ok(before);
   assert.equal(before.copies, 1);
   await producer.connect();
   await producer.send({

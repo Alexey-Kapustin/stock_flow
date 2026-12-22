@@ -1,13 +1,20 @@
 import { DocumentsRepository } from "@configuration/documents";
 import { conflict, missing } from "@configuration/errors";
 import { internal } from "@configuration/http";
+import { id } from "@contracts";
 import type { Actor } from "@contracts/documents";
 import { fingerprint } from "@contracts/fingerprint";
-import type { Transfer, TransferCommand } from "@contracts/network";
+import { type Transfer, type TransferCommand, transfer } from "@contracts/network";
+import { operationResult } from "@contracts/responses";
 import { Inject, Injectable } from "@nestjs/common";
 import { WarehousesService } from "@warehouse/services/warehouses.service";
+import { z } from "zod";
 
-type Document = Transfer & { transferId: string; received: number; inTransit: number };
+const transferDocument = transfer.safeExtend({
+  transferId: id,
+  received: z.int().nonnegative(),
+  inTransit: z.int().nonnegative(),
+});
 
 @Injectable()
 export class TransfersService {
@@ -16,7 +23,7 @@ export class TransfersService {
     @Inject(WarehousesService) private readonly warehouses: WarehousesService,
   ) {}
   private post(who: Actor, key: string, body: TransferCommand) {
-    return internal("inventory", "/internal/transfers", who.merchant, who.actor, { key, body });
+    return internal(operationResult, "inventory", "/internal/transfers", who.merchant, who.actor, { key, body });
   }
   async send(who: Actor, key: string, body: Transfer) {
     if (who.warehouse !== body.from || !(await this.warehouses.rates()).some((w) => w.warehouseId === body.to))
@@ -34,7 +41,7 @@ export class TransfersService {
   receive(who: Actor, key: string, id: string, quantity: number) {
     return this.store.transaction((tx) =>
       tx.once(who.merchant, "arrival", key, { id, quantity, warehouse: who.warehouse }, async () => {
-        const doc = await tx.get<Document>(who.merchant, id);
+        const doc = await tx.get(who.merchant, id, transferDocument);
         if (!doc || who.warehouse !== doc.to) throw missing("TRANSFER_NOT_FOUND");
         if (quantity > doc.inTransit) throw conflict("TRANSFER_EXCEEDED");
         const { received, inTransit, ...transfer } = doc;

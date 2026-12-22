@@ -31,16 +31,17 @@ export type Tracking = z.infer<typeof tracking>;
 export type ReturnRequest = z.infer<typeof returnRequest>;
 export type Decision = z.infer<typeof inspection>["decision"];
 export type Sync = z.infer<typeof sync>;
-export type Shipment = {
-  reservationId: string;
-  shipmentId: string;
-  orderId: string;
-  warehouseId: string;
-  carrier: string;
-  status: "SHIPPED" | Tracking["status"];
-  trackingNumber: string;
-  lines: { sku: string; lot: string; quantity: number; location: string }[];
-};
+export const shipment = z.object({
+  reservationId: id,
+  shipmentId: id,
+  orderId: id,
+  warehouseId: id,
+  carrier: id,
+  status: z.union([z.literal("SHIPPED"), tracking.shape.status]),
+  trackingNumber: id,
+  lines: z.array(item.extend({ lot: id, location: id })),
+});
+export type Shipment = z.infer<typeof shipment>;
 export const returnedStock = z.strictObject({
   returnId: id,
   orderId: id,

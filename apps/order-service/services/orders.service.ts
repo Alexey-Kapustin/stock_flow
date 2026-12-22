@@ -1,5 +1,5 @@
 import { conflict, missing } from "@configuration/errors";
-import { demoWarehouses, orderStatus } from "@contracts";
+import { demoWarehouses, type OrderStatus, orderStatus } from "@contracts";
 import { fingerprint } from "@contracts/fingerprint";
 import { Inject, Injectable } from "@nestjs/common";
 import { OrderClient } from "@order/clients/order.client";
@@ -63,7 +63,7 @@ export class OrdersService {
     return this.store.transaction(async (tx) => {
       const row = await tx.lock(who.merchant, orderId);
       if (!row || (who.warehouse && who.warehouse !== row.warehouse)) throw missing("ORDER_NOT_FOUND");
-      return tx.once(who.merchant, "cancel", key, { orderId }, async () => {
+      return tx.once<{ orderId: string; status: OrderStatus }>(who.merchant, "cancel", key, { orderId }, async () => {
         if (["PENDING", "ALLOCATING"].includes(row.status)) throw conflict("RESERVATION_PENDING");
         if (["REJECTED", "MANUAL_REVIEW"].includes(row.status)) throw conflict("ORDER_REJECTED");
         if (!row.warehouse && row.allocation) {

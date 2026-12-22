@@ -1,45 +1,37 @@
-import { missing } from "@configuration/errors";
 import { auth, Command, key, parse } from "@configuration/http";
 import { id } from "@contracts";
+import { InventoryQueryService } from "@inventory/services/inventory-query.service";
+import { StockReceivingService } from "@inventory/services/receiving.service";
 import { Controller, Get, Inject, Param, Post, Query, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 
-function scope(req: FastifyRequest, requested?: string) {
-  const { warehouse } = auth(req);
-  if (warehouse && requested && requested !== warehouse) throw missing("WAREHOUSE_NOT_FOUND");
-  return warehouse ?? parse(id.optional(), requested);
-}
 const count = z.strictObject({ found: z.number().int().min(0).max(1_000_000) });
-
-import { LedgerRepository } from "@inventory/repositories/ledger.repository";
-import { StockReceivingService } from "@inventory/services/receiving.service";
 
 @Controller()
 export class InventoryController {
   constructor(
-    @Inject(LedgerRepository) private readonly ledger: LedgerRepository,
+    @Inject(InventoryQueryService) private readonly queries: InventoryQueryService,
     @Inject(StockReceivingService) private readonly receiving: StockReceivingService,
   ) {}
   @Get("v1/inventory")
   inventory(@Req() req: FastifyRequest, @Query("warehouseId") warehouse?: string, @Query("sku") sku?: string) {
-    return this.ledger.balances(auth(req).merchant, scope(req, warehouse), parse(id.optional(), sku));
+    return this.queries.balances(auth(req), parse(id.optional(), warehouse), parse(id.optional(), sku));
   }
 
   @Get("v1/movements")
   journal(@Req() req: FastifyRequest, @Query("orderId") order?: string, @Query("warehouseId") warehouse?: string) {
-    return this.ledger.movements(auth(req).merchant, parse(id.optional(), order), scope(req, warehouse));
+    return this.queries.movements(auth(req), parse(id.optional(), order), parse(id.optional(), warehouse));
   }
 
   @Get("v1/inventory/reconcile")
   reconcile(@Req() req: FastifyRequest, @Query("warehouseId") warehouse: string) {
-    return this.ledger.reconcile(auth(req).merchant, scope(req, parse(id, warehouse))!);
+    return this.queries.reconcile(auth(req), parse(id, warehouse));
   }
 
   @Get("v1/recounts")
-  async recounts(@Req() req: FastifyRequest) {
-    const { merchant, warehouse } = auth(req, "supervisor");
-    return this.ledger.recounts(merchant, warehouse!);
+  recounts(@Req() req: FastifyRequest) {
+    return this.queries.recounts(auth(req, "supervisor"));
   }
 
   @Post("v1/recounts/:id/complete")

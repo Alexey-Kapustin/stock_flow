@@ -4,7 +4,7 @@ import type { Sync } from "@contracts/network";
 import { publish } from "@messaging";
 import { Inject, Injectable } from "@nestjs/common";
 import type { Task } from "@picking/models/task";
-import type { Actor, Projection, TaskKind, Tasks } from "@picking/services/types";
+import type { Actor, Projection, ScanConflict, TaskKind, Tasks } from "@picking/services/types";
 import { sql } from "kysely";
 
 const taskColumns = sql`task_id as "taskId", shipment_id as "shipmentId", snapshot`;
@@ -17,7 +17,7 @@ export class TasksRepository implements Tasks {
     return (
       await sql<Task>`select ${taskColumns} from fulfillment
         where merchant = ${merchant} and ${column} = ${value}`.execute(this.db)
-    ).rows[0];
+    ).rows.at(0);
   }
   async list(merchant: string, warehouse?: string) {
     return (
@@ -31,7 +31,7 @@ export class TasksRepository implements Tasks {
   }
   async conflicts(who: Actor, id: string) {
     return (
-      await sql`select reason,payload from conflicts where merchant=${who.merchant} and warehouse=${who.warehouse}
+      await sql<ScanConflict>`select reason,payload from conflicts where merchant=${who.merchant} and warehouse=${who.warehouse}
         and task_id=${id}`.execute(this.db)
     ).rows;
   }

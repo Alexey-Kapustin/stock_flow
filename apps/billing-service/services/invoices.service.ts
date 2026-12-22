@@ -1,19 +1,20 @@
 import { LedgerClient } from "@billing/clients/billing.client";
-import { type Charge, reconcile } from "@billing/models/tariff";
+import type { InvoiceLine } from "@billing/models/tariff";
+import { reconcile } from "@billing/models/tariff";
 import { InvoicesRepository } from "@billing/repositories/invoices.repository";
 import { conflict, missing } from "@configuration/errors";
 import { Inject, Injectable } from "@nestjs/common";
 
-type Invoice = {
+export type Invoice = {
   invoiceId: string;
-  currency: string;
+  currency: "RUB";
   total: number;
-  lines: Charge[];
+  lines: InvoiceLine[];
   consistent: boolean;
   closed: boolean;
 };
 export interface Store {
-  lines(merchant: string, id: string): Promise<Charge[]>;
+  lines(merchant: string, id: string): Promise<InvoiceLine[]>;
   closed(merchant: string, id: string): Promise<Invoice | undefined>;
   close(merchant: string, key: string, invoice: Invoice): Promise<Invoice>;
 }
@@ -23,7 +24,7 @@ export class InvoicesService {
     @Inject(InvoicesRepository) private readonly store: InvoicesRepository,
     @Inject(LedgerClient) private readonly ledger: LedgerClient,
   ) {}
-  async get(merchant: string, id: string) {
+  async get(merchant: string, id: string): Promise<Invoice> {
     const snapshot = await this.store.closed(merchant, id);
     if (snapshot) return snapshot;
     const lines = await this.store.lines(merchant, id);

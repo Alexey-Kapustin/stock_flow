@@ -1,4 +1,5 @@
-import { EventHandler, EventsController } from "@messaging/events.controller";
+import { EventHandler } from "@messaging/event-handler";
+import { EventsController } from "@messaging/events.controller";
 import { InboxService } from "@messaging/inbox.service";
 import { OutboxService } from "@messaging/outbox.service";
 import { Module } from "@nestjs/common";

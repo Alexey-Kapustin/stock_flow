@@ -31,6 +31,7 @@ export function allocate(
     if (order.allowSplit === false && plan.parts.length) return;
     for (let i = start; i < eligible.length; i++) {
       const rate = eligible[i];
+      if (!rate) continue;
       const items = demand.map(({ sku, quantity }) => ({
         sku,
         quantity: Math.min(quantity, available.get(`${rate.warehouseId}/${sku}`) ?? 0),
@@ -38,7 +39,7 @@ export function allocate(
       const used = items.filter((item) => item.quantity);
       if (!used.length) continue;
       const rest = demand
-        .map(({ sku, quantity }, j) => ({ sku, quantity: quantity - items[j].quantity }))
+        .map(({ sku, quantity }, j) => ({ sku, quantity: quantity - (items[j]?.quantity ?? 0) }))
         .filter((item) => item.quantity);
       search(
         i + 1,
