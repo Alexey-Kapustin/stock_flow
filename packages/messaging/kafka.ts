@@ -1,8 +1,8 @@
+import { periodic } from "@messaging/index";
+import { OutboxService } from "@messaging/outbox.service";
 import type { INestApplication } from "@nestjs/common";
 import { type KafkaOptions, Transport } from "@nestjs/microservices";
 import { type Consumer, logLevel, type Producer } from "kafkajs";
-import { periodic } from "./index";
-import { OutboxService } from "./outbox.service";
 
 export function kafkaOptions(groupId: string): KafkaOptions {
   return {

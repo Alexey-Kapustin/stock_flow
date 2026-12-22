@@ -1,8 +1,8 @@
+import { LedgerClient } from "@billing/clients/billing.client";
+import { type Charge, reconcile } from "@billing/models/tariff";
+import { InvoicesRepository } from "@billing/repositories/invoices.repository";
+import { conflict, missing } from "@configuration/errors";
 import { Inject, Injectable } from "@nestjs/common";
-import { conflict, missing } from "../../../packages/configuration/errors";
-import { LedgerClient } from "../clients/billing.client";
-import { type Charge, reconcile } from "../models/tariff";
-import { InvoicesRepository } from "../repositories/invoices.repository";
 
 type Invoice = {
   invoiceId: string;

@@ -1,10 +1,10 @@
+import { auth, Command, internalAuth, key, parse } from "@configuration/http";
+import { id, putaway, receipt } from "@contracts";
+import { returnedStock } from "@contracts/network";
 import { Controller, Inject, Param, Post, Req } from "@nestjs/common";
+import { ReceivingService } from "@receiving/services/receiving.service";
 import type { FastifyRequest } from "fastify";
-import { auth, Command, internalAuth, key, parse } from "../../../packages/configuration/http";
-import { id, putaway, receipt } from "../../../packages/contracts";
-import { returnedStock } from "../../../packages/contracts/network";
 
-import { ReceivingService } from "../services/receiving.service";
 @Controller()
 export class ReceiptsController {
   constructor(@Inject(ReceivingService) private readonly receiving: ReceivingService) {}

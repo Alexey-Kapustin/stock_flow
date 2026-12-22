@@ -1,9 +1,9 @@
+import { DocsController } from "@api-gateway/controllers/docs.controller";
+import { ProxyController } from "@api-gateway/controllers/proxy.controller";
+import { DocsService } from "@api-gateway/services/docs.service";
+import { ProxyService } from "@api-gateway/services/proxy.service";
 import { Module } from "@nestjs/common";
 import { ThrottlerModule } from "@nestjs/throttler";
-import { DocsController } from "./controllers/docs.controller";
-import { ProxyController } from "./controllers/proxy.controller";
-import { DocsService } from "./services/docs.service";
-import { ProxyService } from "./services/proxy.service";
 
 @Module({
   imports: [

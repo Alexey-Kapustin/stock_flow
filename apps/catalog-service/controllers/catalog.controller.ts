@@ -1,8 +1,8 @@
+import { CatalogService } from "@catalog/services/catalog.service";
+import { auth, internalAuth } from "@configuration/http";
 import { Controller, Get, Inject, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
-import { auth, internalAuth } from "../../../packages/configuration/http";
 
-import { CatalogService } from "../services/catalog.service";
 @Controller()
 export class CatalogController {
   constructor(@Inject(CatalogService) private readonly catalog: CatalogService) {}

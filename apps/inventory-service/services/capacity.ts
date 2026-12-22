@@ -1,5 +1,5 @@
-import { conflict } from "../../../packages/configuration/errors";
-import type { InventoryTransaction, Item } from "./types";
+import { conflict } from "@configuration/errors";
+import type { InventoryTransaction, Item } from "@inventory/services/types";
 export type StorageLimit = {
   location: string;
   maxWeight: number;

@@ -1,8 +1,8 @@
+import { project } from "@analytics/repositories/report.repository";
+import type { Tx } from "@configuration/database";
+import type { Event } from "@contracts";
+import type { EventHandler } from "@messaging/events.controller";
 import { Injectable } from "@nestjs/common";
-import type { Tx } from "../../../packages/configuration/database";
-import type { Event } from "../../../packages/contracts";
-import type { EventHandler } from "../../../packages/messaging/events.controller";
-import { project } from "../repositories/report.repository";
 
 @Injectable()
 export class AnalyticsEventsService implements EventHandler {

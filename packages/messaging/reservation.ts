@@ -1,5 +1,5 @@
-import { internal } from "../configuration/http";
-import { type Event, type Reservation, reservation } from "../contracts";
+import { internal } from "@configuration/http";
+import { type Event, type Reservation, reservation } from "@contracts";
 
 export async function reservationUpdate(event: Event, previous: number): Promise<Reservation | undefined> {
   if (previous >= event.aggregateVersion) return;

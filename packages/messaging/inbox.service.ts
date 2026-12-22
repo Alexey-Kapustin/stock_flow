@@ -1,11 +1,11 @@
+import { type Db, identifier, json, lock, type Tx } from "@configuration/database";
+import { DATABASE, SERVICE_NAME } from "@configuration/tokens";
+import { deadLettersTopic, type Event, envelope } from "@contracts";
+import { enqueue } from "@messaging/index";
 import { Inject, Injectable } from "@nestjs/common";
 import type { KafkaContext } from "@nestjs/microservices";
+import { eventCount, log, span } from "@observability";
 import { sql } from "kysely";
-import { type Db, identifier, json, lock, type Tx } from "../configuration/database";
-import { DATABASE, SERVICE_NAME } from "../configuration/tokens";
-import { deadLettersTopic, type Event, envelope } from "../contracts";
-import { eventCount, log, span } from "../observability";
-import { enqueue } from "./index";
 
 type Handler = (tx: Tx, event: Event) => Promise<void>;
 

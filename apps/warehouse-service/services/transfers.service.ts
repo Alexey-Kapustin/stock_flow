@@ -1,11 +1,11 @@
+import { DocumentsRepository } from "@configuration/documents";
+import { conflict, missing } from "@configuration/errors";
+import { internal } from "@configuration/http";
+import type { Actor } from "@contracts/documents";
+import { fingerprint } from "@contracts/fingerprint";
+import type { Transfer, TransferCommand } from "@contracts/network";
 import { Inject, Injectable } from "@nestjs/common";
-import { DocumentsRepository } from "../../../packages/configuration/documents";
-import { conflict, missing } from "../../../packages/configuration/errors";
-import { internal } from "../../../packages/configuration/http";
-import type { Actor } from "../../../packages/contracts/documents";
-import { fingerprint } from "../../../packages/contracts/fingerprint";
-import type { Transfer, TransferCommand } from "../../../packages/contracts/network";
-import { WarehousesService } from "../services/warehouses.service";
+import { WarehousesService } from "@warehouse/services/warehouses.service";
 
 type Document = Transfer & { transferId: string; received: number; inTransit: number };
 

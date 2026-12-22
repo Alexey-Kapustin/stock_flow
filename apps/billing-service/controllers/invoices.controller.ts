@@ -1,9 +1,9 @@
+import { InvoicesService } from "@billing/services/invoices.service";
+import { auth, Command, key, parse } from "@configuration/http";
+import { empty, id } from "@contracts";
 import { Controller, Get, Inject, Param, Post, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
-import { auth, Command, key, parse } from "../../../packages/configuration/http";
-import { empty, id } from "../../../packages/contracts";
 
-import { InvoicesService } from "../services/invoices.service";
 @Controller("v1/invoices")
 export class InvoicesController {
   constructor(@Inject(InvoicesService) private readonly invoices: InvoicesService) {}

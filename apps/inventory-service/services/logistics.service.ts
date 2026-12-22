@@ -1,9 +1,9 @@
+import { conflict } from "@configuration/errors";
+import type { ReturnedStock, TransferCommand } from "@contracts/network";
+import { InventoryRepository } from "@inventory/repositories/inventory.repository";
+import { checkCapacity, type StorageLimit } from "@inventory/services/capacity";
+import { type Actor, point } from "@inventory/services/types";
 import { Inject, Injectable } from "@nestjs/common";
-import { conflict } from "../../../packages/configuration/errors";
-import type { ReturnedStock, TransferCommand } from "../../../packages/contracts/network";
-import { InventoryRepository } from "../repositories/inventory.repository";
-import { checkCapacity, type StorageLimit } from "./capacity";
-import { type Actor, point } from "./types";
 
 @Injectable()
 export class LogisticsService {

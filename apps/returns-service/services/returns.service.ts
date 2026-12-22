@@ -1,11 +1,11 @@
+import { DocumentsRepository } from "@configuration/documents";
+import { conflict, missing } from "@configuration/errors";
+import type { Actor } from "@contracts/documents";
+import { fingerprint } from "@contracts/fingerprint";
+import type { Decision, ReturnedStock, ReturnRequest, Shipment } from "@contracts/network";
 import { Inject, Injectable } from "@nestjs/common";
-import { DocumentsRepository } from "../../../packages/configuration/documents";
-import { conflict, missing } from "../../../packages/configuration/errors";
-import type { Actor } from "../../../packages/contracts/documents";
-import { fingerprint } from "../../../packages/contracts/fingerprint";
-import type { Decision, ReturnedStock, ReturnRequest, Shipment } from "../../../packages/contracts/network";
-import { ReturnsClient } from "../clients/returns.client";
-import { returnedLines } from "../models/return";
+import { ReturnsClient } from "@returns/clients/returns.client";
+import { returnedLines } from "@returns/models/return";
 
 type Document = ReturnRequest & {
   returnId: string;

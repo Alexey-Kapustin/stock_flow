@@ -1,11 +1,11 @@
+import { conflict } from "@configuration/errors";
+import type { PlanCommand, Reservation } from "@contracts";
+import { InventoryRepository } from "@inventory/repositories/inventory.repository";
+import { save } from "@inventory/services/reservations.service";
+import { snapshot } from "@inventory/services/snapshot";
+import { transition } from "@inventory/services/transitions";
+import type { Actor } from "@inventory/services/types";
 import { Inject, Injectable } from "@nestjs/common";
-import { conflict } from "../../../packages/configuration/errors";
-import type { PlanCommand, Reservation } from "../../../packages/contracts";
-import { InventoryRepository } from "../repositories/inventory.repository";
-import { save } from "./reservations.service";
-import { snapshot } from "./snapshot";
-import { transition } from "./transitions";
-import type { Actor } from "./types";
 
 @Injectable()
 export class PlansService {

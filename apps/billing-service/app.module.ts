@@ -1,12 +1,12 @@
+import { LedgerClient } from "@billing/clients/billing.client";
+import { InvoicesController } from "@billing/controllers/invoices.controller";
+import { InvoicesRepository } from "@billing/repositories/invoices.repository";
+import { BillingEventsService } from "@billing/services/events.service";
+import { InvoicesService } from "@billing/services/invoices.service";
+import { EventHandler, EventsController } from "@messaging/events.controller";
+import { InboxService } from "@messaging/inbox.service";
+import { OutboxService } from "@messaging/outbox.service";
 import { Module } from "@nestjs/common";
-import { EventHandler, EventsController } from "../../packages/messaging/events.controller";
-import { InboxService } from "../../packages/messaging/inbox.service";
-import { OutboxService } from "../../packages/messaging/outbox.service";
-import { LedgerClient } from "./clients/billing.client";
-import { InvoicesController } from "./controllers/invoices.controller";
-import { InvoicesRepository } from "./repositories/invoices.repository";
-import { BillingEventsService } from "./services/events.service";
-import { InvoicesService } from "./services/invoices.service";
 
 @Module({
   controllers: [InvoicesController, EventsController],

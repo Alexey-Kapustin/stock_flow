@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { pickingTaskId, type Reservation, warehouseId } from "../../packages/contracts";
-import { client, until } from "../../packages/testing/client";
-import type { Balance } from "../../tools/warehouse-simulator";
+import { pickingTaskId, type Reservation, warehouseId } from "@contracts";
+import type { Balance } from "@simulator";
+import { client, until } from "@testing/client";
 
 const [mode, runId] = Bun.argv.slice(2);
 if (!runId || !["before", "after"].includes(mode)) throw Error("Use before|after with a run ID");

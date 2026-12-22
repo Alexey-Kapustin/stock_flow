@@ -1,13 +1,6 @@
-import type {
-  AllocationRequest,
-  Event,
-  PlanCommand,
-  Proposal,
-  Reservation,
-  ReserveCommand,
-} from "../../../packages/contracts";
-import type { OrderInput } from "../models/order";
-import type { Allocation, Progress } from "../models/plan";
+import type { AllocationRequest, Event, PlanCommand, Proposal, Reservation, ReserveCommand } from "@contracts";
+import type { OrderInput } from "@order/models/order";
+import type { Allocation, Progress } from "@order/models/plan";
 
 export type Actor = { merchant: string; actor: string; warehouse?: string };
 export type Row = {

@@ -1,8 +1,8 @@
+import { DocumentsRepository } from "@configuration/documents";
 import { Module } from "@nestjs/common";
-import { DocumentsRepository } from "../../packages/configuration/documents";
-import { ReturnsClient } from "./clients/returns.client";
-import { ReturnsController } from "./controllers/returns.controller";
-import { ReturnsService } from "./services/returns.service";
+import { ReturnsClient } from "@returns/clients/returns.client";
+import { ReturnsController } from "@returns/controllers/returns.controller";
+import { ReturnsService } from "@returns/services/returns.service";
 
 @Module({ controllers: [ReturnsController], providers: [ReturnsClient, ReturnsService, DocumentsRepository] })
 export class AppModule {}

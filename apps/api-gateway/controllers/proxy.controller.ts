@@ -1,7 +1,8 @@
+import { ProxyService } from "@api-gateway/services/proxy.service";
 import { All, Controller, Inject, Req, Res, UseGuards } from "@nestjs/common";
 import { ThrottlerGuard } from "@nestjs/throttler";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { ProxyService } from "../services/proxy.service";
+
 @Controller("v1")
 @UseGuards(ThrottlerGuard)
 export class ProxyController {

@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pickingTaskId, type Reservation, shipmentId, warehouseId } from "../../packages/contracts";
-import { ApiError, client, type Tenant, until } from "../../packages/testing/client";
-import { type Balance, type Movement, simulate } from "../../tools/warehouse-simulator";
+import { pickingTaskId, type Reservation, shipmentId, warehouseId } from "@contracts";
+import { type Balance, type Movement, simulate } from "@simulator";
+import { ApiError, client, type Tenant, until } from "@testing/client";
 
 const run = `e2e-${Date.now()}`;
 const bin = "B-01-01-01";

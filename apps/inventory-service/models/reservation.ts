@@ -1,4 +1,4 @@
-import type { FulfillmentAction, Reservation, ReservationLine, ReservationState } from "../../../packages/contracts";
+import type { FulfillmentAction, Reservation, ReservationLine, ReservationState } from "@contracts";
 
 export class ReservationViolation extends Error {}
 

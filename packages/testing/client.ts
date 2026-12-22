@@ -1,5 +1,5 @@
-import { httpFetch, serviceUrl } from "../configuration/http";
-import { warehouseId } from "../contracts";
+import { httpFetch, serviceUrl } from "@configuration/http";
+import { warehouseId } from "@contracts";
 
 export type Service = "warehouse" | "inventory" | "orders" | "fulfillment" | "gateway";
 export type Role = "merchant" | "receiver" | "picker" | "packer" | "supervisor";

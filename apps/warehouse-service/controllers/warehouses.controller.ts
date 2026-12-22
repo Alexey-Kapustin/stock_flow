@@ -1,9 +1,9 @@
+import { auth, internalAuth, parse } from "@configuration/http";
+import { id } from "@contracts";
 import { Controller, Get, Inject, Param, Req } from "@nestjs/common";
+import { WarehousesService } from "@warehouse/services/warehouses.service";
 import type { FastifyRequest } from "fastify";
-import { auth, internalAuth, parse } from "../../../packages/configuration/http";
-import { id } from "../../../packages/contracts";
 
-import { WarehousesService } from "../services/warehouses.service";
 @Controller()
 export class WarehousesController {
   constructor(@Inject(WarehousesService) private readonly service: WarehousesService) {}

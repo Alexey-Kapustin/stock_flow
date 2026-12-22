@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { client, until } from "../../packages/testing/client";
+import { client, until } from "@testing/client";
 
 type Order = { status: string; planId: string; shipments: { taskId: string }[] };
 type Movement = { planId: string; kind: string; quantity: number; warehouseId: string };

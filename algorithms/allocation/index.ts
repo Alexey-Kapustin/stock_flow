@@ -1,4 +1,4 @@
-import type { AllocationRequest, Availability, Proposal, ShippingRate } from "../../packages/contracts";
+import type { AllocationRequest, Availability, Proposal, ShippingRate } from "@contracts";
 
 type Candidate = Proposal & { distance: number; dispatch: number; load: number };
 export type Strategy = "cost" | "distance" | "dispatch" | "shipments" | "load";

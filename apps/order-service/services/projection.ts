@@ -1,7 +1,7 @@
-import { type Event, orderStatus, type Reservation, reservation } from "../../../packages/contracts";
-import type { Shipment } from "../../../packages/contracts/network";
-import { aggregate, shipment } from "../models/plan";
-import type { ProjectOrder } from "./types";
+import { type Event, orderStatus, type Reservation, reservation } from "@contracts";
+import type { Shipment } from "@contracts/network";
+import { aggregate, shipment } from "@order/models/plan";
+import type { ProjectOrder } from "@order/services/types";
 
 export async function projectOrder(
   tx: ProjectOrder,

@@ -1,4 +1,4 @@
-import { bootstrap } from "../../packages/configuration/bootstrap";
-import { AppModule } from "./app.module";
+import { AppModule } from "@api-gateway/app.module";
+import { bootstrap } from "@configuration/bootstrap";
 
 await bootstrap("api-gateway", AppModule);

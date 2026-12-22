@@ -1,9 +1,9 @@
+import type { Product } from "@algorithms/bin-packing";
+import { missing } from "@configuration/errors";
+import { internal } from "@configuration/http";
+import type { FulfillmentAction, Reservation } from "@contracts";
+import type { Actor } from "@contracts/documents";
 import { Injectable } from "@nestjs/common";
-import type { Product } from "../../algorithms/bin-packing";
-import type { FulfillmentAction, Reservation } from "../contracts";
-import type { Actor } from "../contracts/documents";
-import { missing } from "./errors";
-import { internal } from "./http";
 
 @Injectable()
 export class ShipmentClient {

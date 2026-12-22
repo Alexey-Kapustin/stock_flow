@@ -1,7 +1,7 @@
+import { internal } from "@configuration/http";
+import type { Actor } from "@contracts/documents";
+import type { ReturnedStock, Shipment } from "@contracts/network";
 import { Injectable } from "@nestjs/common";
-import { internal } from "../../../packages/configuration/http";
-import type { Actor } from "../../../packages/contracts/documents";
-import type { ReturnedStock, Shipment } from "../../../packages/contracts/network";
 @Injectable()
 export class ReturnsClient {
   shipment(who: Actor, id: string) {

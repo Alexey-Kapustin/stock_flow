@@ -1,7 +1,7 @@
+import { allocate } from "@algorithms/allocation";
+import { NetworkClient } from "@allocation/clients/allocation.client";
+import type { AllocationRequest } from "@contracts";
 import { Inject, Injectable } from "@nestjs/common";
-import { allocate } from "../../../algorithms/allocation";
-import type { AllocationRequest } from "../../../packages/contracts";
-import { NetworkClient } from "../clients/allocation.client";
 
 @Injectable()
 export class AllocationService {

@@ -1,5 +1,5 @@
+import type { receipt } from "@contracts";
 import type { z } from "zod";
-import type { receipt } from "../../../packages/contracts";
 
 export type Receipt = z.infer<typeof receipt>;
 export type ReceiptRecord = { id: string; fingerprint: string; warehouse: string; status: string };

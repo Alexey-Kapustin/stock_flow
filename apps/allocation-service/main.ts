@@ -1,4 +1,4 @@
-import { bootstrap } from "../../packages/configuration/bootstrap";
-import { AppModule } from "./app.module";
+import { AppModule } from "@allocation/app.module";
+import { bootstrap } from "@configuration/bootstrap";
 
 await bootstrap("allocation-service", AppModule);

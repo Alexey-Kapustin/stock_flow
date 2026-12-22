@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import type { Reservation } from "../../packages/contracts";
-import { ApiError, client, until } from "../../packages/testing/client";
+import type { Reservation } from "@contracts";
+import { ApiError, client, until } from "@testing/client";
 
 type Part = { taskId: string; shipmentId: string; warehouseId: string; status: string };
 type Order = { status: string; planId: string; shipments: Part[] };

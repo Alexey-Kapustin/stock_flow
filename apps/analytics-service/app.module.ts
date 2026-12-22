@@ -1,11 +1,11 @@
+import { AnalyticsController } from "@analytics/controllers/analytics.controller";
+import { AnalyticsRepository } from "@analytics/repositories/report.repository";
+import { AnalyticsService } from "@analytics/services/analytics.service";
+import { AnalyticsEventsService } from "@analytics/services/events.service";
+import { EventHandler, EventsController } from "@messaging/events.controller";
+import { InboxService } from "@messaging/inbox.service";
+import { OutboxService } from "@messaging/outbox.service";
 import { Module } from "@nestjs/common";
-import { EventHandler, EventsController } from "../../packages/messaging/events.controller";
-import { InboxService } from "../../packages/messaging/inbox.service";
-import { OutboxService } from "../../packages/messaging/outbox.service";
-import { AnalyticsController } from "./controllers/analytics.controller";
-import { AnalyticsRepository } from "./repositories/report.repository";
-import { AnalyticsService } from "./services/analytics.service";
-import { AnalyticsEventsService } from "./services/events.service";
 
 @Module({
   controllers: [AnalyticsController, EventsController],

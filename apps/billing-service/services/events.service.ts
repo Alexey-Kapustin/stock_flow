@@ -1,11 +1,11 @@
+import { LedgerClient } from "@billing/clients/billing.client";
+import { charge } from "@billing/models/tariff";
+import { accrue } from "@billing/repositories/invoices.repository";
+import { operationCharge } from "@billing/services/accrual";
+import type { Tx } from "@configuration/database";
+import type { Event } from "@contracts";
+import type { EventHandler } from "@messaging/events.controller";
 import { Inject, Injectable } from "@nestjs/common";
-import type { Tx } from "../../../packages/configuration/database";
-import type { Event } from "../../../packages/contracts";
-import type { EventHandler } from "../../../packages/messaging/events.controller";
-import { LedgerClient } from "../clients/billing.client";
-import { charge } from "../models/tariff";
-import { accrue } from "../repositories/invoices.repository";
-import { operationCharge } from "./accrual";
 
 @Injectable()
 export class BillingEventsService implements EventHandler {

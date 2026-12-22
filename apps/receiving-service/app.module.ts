@@ -1,12 +1,12 @@
+import { EventHandler, EventsController } from "@messaging/events.controller";
+import { InboxService } from "@messaging/inbox.service";
+import { OutboxService } from "@messaging/outbox.service";
 import { Module } from "@nestjs/common";
-import { EventHandler, EventsController } from "../../packages/messaging/events.controller";
-import { InboxService } from "../../packages/messaging/inbox.service";
-import { OutboxService } from "../../packages/messaging/outbox.service";
-import { DirectoryClient, InventoryClient } from "./clients/receiving.client";
-import { ReceiptsController } from "./controllers/receipts.controller";
-import { ReceiptsRepository } from "./repositories/receipts.repository";
-import { ReceivingEventsService } from "./services/events.service";
-import { ReceivingService } from "./services/receiving.service";
+import { DirectoryClient, InventoryClient } from "@receiving/clients/receiving.client";
+import { ReceiptsController } from "@receiving/controllers/receipts.controller";
+import { ReceiptsRepository } from "@receiving/repositories/receipts.repository";
+import { ReceivingEventsService } from "@receiving/services/events.service";
+import { ReceivingService } from "@receiving/services/receiving.service";
 
 @Module({
   controllers: [ReceiptsController, EventsController],

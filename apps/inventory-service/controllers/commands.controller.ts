@@ -1,16 +1,9 @@
+import { internalAuth, key, parse } from "@configuration/http";
+import { fulfillmentAction, id, planCommand, putawayCommand, receiptCommand, reserveCommand } from "@contracts";
+import { returnedStock, transferCommand } from "@contracts/network";
 import { Controller, Get, Inject, Param, Post, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
-import { internalAuth, key, parse } from "../../../packages/configuration/http";
-import {
-  fulfillmentAction,
-  id,
-  planCommand,
-  putawayCommand,
-  receiptCommand,
-  reserveCommand,
-} from "../../../packages/contracts";
-import { returnedStock, transferCommand } from "../../../packages/contracts/network";
 
 const storage = z.object({
   location: id,
@@ -19,11 +12,12 @@ const storage = z.object({
   skus: z.record(id, z.object({ weight: z.number().positive(), volume: z.number().positive() })),
 });
 
-import { LedgerRepository } from "../repositories/ledger.repository";
-import { LogisticsService } from "../services/logistics.service";
-import { PlansService } from "../services/plans.service";
-import { StockReceivingService } from "../services/receiving.service";
-import { ReservationsService } from "../services/reservations.service";
+import { LedgerRepository } from "@inventory/repositories/ledger.repository";
+import { LogisticsService } from "@inventory/services/logistics.service";
+import { PlansService } from "@inventory/services/plans.service";
+import { StockReceivingService } from "@inventory/services/receiving.service";
+import { ReservationsService } from "@inventory/services/reservations.service";
+
 @Controller()
 export class CommandsController {
   constructor(

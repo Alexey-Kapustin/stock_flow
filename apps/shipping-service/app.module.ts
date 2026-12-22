@@ -1,12 +1,12 @@
+import { DocumentsRepository } from "@configuration/documents";
+import { ShipmentClient } from "@configuration/shipment";
+import { EventHandler, EventsController } from "@messaging/events.controller";
+import { InboxService } from "@messaging/inbox.service";
+import { OutboxService } from "@messaging/outbox.service";
 import { Module } from "@nestjs/common";
-import { DocumentsRepository } from "../../packages/configuration/documents";
-import { ShipmentClient } from "../../packages/configuration/shipment";
-import { EventHandler, EventsController } from "../../packages/messaging/events.controller";
-import { InboxService } from "../../packages/messaging/inbox.service";
-import { OutboxService } from "../../packages/messaging/outbox.service";
-import { ShipmentsController } from "./controllers/shipments.controller";
-import { ShippingEventsService } from "./services/events.service";
-import { ShippingService } from "./services/shipping.service";
+import { ShipmentsController } from "@shipping/controllers/shipments.controller";
+import { ShippingEventsService } from "@shipping/services/events.service";
+import { ShippingService } from "@shipping/services/shipping.service";
 
 @Module({
   controllers: [ShipmentsController, EventsController],

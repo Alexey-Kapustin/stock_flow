@@ -1,12 +1,12 @@
+import { conflict, invalid, missing } from "@configuration/errors";
+import type { putaway, ShippingRate } from "@contracts";
+import { fingerprint } from "@contracts/fingerprint";
+import type { ReturnedStock } from "@contracts/network";
 import { Inject, Injectable } from "@nestjs/common";
+import { DirectoryClient, InventoryClient } from "@receiving/clients/receiving.client";
+import { discrepancies, type Receipt, type ReceiptRecord } from "@receiving/models/receipt";
+import { ReceiptsRepository } from "@receiving/repositories/receipts.repository";
 import type { z } from "zod";
-import { conflict, invalid, missing } from "../../../packages/configuration/errors";
-import type { putaway, ShippingRate } from "../../../packages/contracts";
-import { fingerprint } from "../../../packages/contracts/fingerprint";
-import type { ReturnedStock } from "../../../packages/contracts/network";
-import { DirectoryClient, InventoryClient } from "../clients/receiving.client";
-import { discrepancies, type Receipt, type ReceiptRecord } from "../models/receipt";
-import { ReceiptsRepository } from "../repositories/receipts.repository";
 
 type Placement = z.infer<typeof putaway>;
 type Actor = { merchant: string; actor: string; warehouse?: string };

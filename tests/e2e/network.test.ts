@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { tmpdir } from "node:os";
-import { ApiError, client, until } from "../../packages/testing/client";
-import { partialReturn } from "../../tools/warehouse-simulator/network";
+import { partialReturn } from "@simulator/network";
+import { ApiError, client, until } from "@testing/client";
 
 test("split order, offline scans, partial delivery, return and invoice through gateway", async () => {
   const result = await partialReturn(Date.now(), tmpdir());
@@ -91,13 +91,10 @@ test("offline cancellation holds disputed units until recount", async () => {
   const path = "/v1/tasks/TSK-" + orderId;
   const task = await until(async () => {
     try {
-      return await staff.post<import("../../packages/contracts").Reservation>(
-        "gateway",
-        path + "/claim",
-        "picker",
-        lot,
-        { tote: lot, offline: true },
-      );
+      return await staff.post<import("@contracts").Reservation>("gateway", path + "/claim", "picker", lot, {
+        tote: lot,
+        offline: true,
+      });
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 404)) throw error;
     }

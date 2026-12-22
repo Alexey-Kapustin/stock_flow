@@ -1,5 +1,5 @@
-import type { ReservationLine } from "../../../packages/contracts";
-import { type InventoryTransaction, type Item, type MoveContext, point, type Scope } from "./types";
+import type { ReservationLine } from "@contracts";
+import { type InventoryTransaction, type Item, type MoveContext, point, type Scope } from "@inventory/services/types";
 
 export async function allocate(tx: InventoryTransaction, scope: Scope, items: Item[]) {
   const candidates = await tx.candidates(

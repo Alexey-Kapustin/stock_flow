@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { fingerprint } from "../contracts/fingerprint";
+import { fingerprint } from "@contracts/fingerprint";
 
-export { fingerprint } from "../contracts/fingerprint";
+export { fingerprint } from "@contracts/fingerprint";
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { conflict } from "@configuration/errors";
 import { Kysely, PostgresDialect, sql, type Transaction } from "kysely";
 import { Pool } from "pg";
-import { conflict } from "./errors";
 
 export type Db = Kysely<Record<string, never>>;
 export type Tx = Transaction<Record<string, never>>;

@@ -1,6 +1,6 @@
-import type { Event, FulfillmentAction, Reservation } from "../../../packages/contracts";
-import type { Sync } from "../../../packages/contracts/network";
-import type { Task } from "../models/task";
+import type { Event, FulfillmentAction, Reservation } from "@contracts";
+import type { Sync } from "@contracts/network";
+import type { Task } from "@picking/models/task";
 export type Actor = { merchant: string; actor: string; warehouse?: string };
 export type TaskKind = "task" | "shipment";
 export type Inventory = (who: Actor, orderId: string, action: FulfillmentAction, key: string) => Promise<Reservation>;

@@ -1,5 +1,5 @@
+import type { Identity } from "@configuration/http";
 import { Injectable } from "@nestjs/common";
-import type { Identity } from "../../../packages/configuration/http";
 @Injectable()
 export class IdentityService {
   profile({ merchant, actor, role, warehouse }: Identity) {

@@ -1,7 +1,7 @@
+import type { Db } from "@configuration/database";
+import { DATABASE } from "@configuration/tokens";
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
-import type { Db } from "../../../packages/configuration/database";
-import { DATABASE } from "../../../packages/configuration/tokens";
-import { monitor } from "./metrics";
+import { monitor } from "@picking/workers/metrics";
 
 @Injectable()
 export class JobsWorker implements OnApplicationBootstrap, OnModuleDestroy {

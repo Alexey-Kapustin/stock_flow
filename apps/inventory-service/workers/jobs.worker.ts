@@ -1,9 +1,9 @@
+import type { Db } from "@configuration/database";
+import { DATABASE } from "@configuration/tokens";
+import { ReservationsService } from "@inventory/services/reservations.service";
+import { monitor } from "@inventory/workers/metrics";
+import { periodic } from "@messaging";
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
-import type { Db } from "../../../packages/configuration/database";
-import { DATABASE } from "../../../packages/configuration/tokens";
-import { periodic } from "../../../packages/messaging";
-import { ReservationsService } from "../services/reservations.service";
-import { monitor } from "./metrics";
 
 @Injectable()
 export class JobsWorker implements OnApplicationBootstrap, OnModuleDestroy {

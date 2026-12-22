@@ -1,13 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import {
-  pickingTaskId,
-  quarantineLocation,
-  type Reservation,
-  shippingLocation,
-  warehouseId,
-} from "../../packages/contracts";
-import { ApiError, client, type Tenant, until } from "../../packages/testing/client";
+import { pickingTaskId, quarantineLocation, type Reservation, shippingLocation, warehouseId } from "@contracts";
+import { ApiError, client, type Tenant, until } from "@testing/client";
 
 export type Balance = { sku: string; lot: string; location: string; state: string; quantity: number };
 export type Movement = { id: string; kind: string; operationId: string; quantity: number };

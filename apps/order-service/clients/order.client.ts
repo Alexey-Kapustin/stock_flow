@@ -1,7 +1,7 @@
+import { internal } from "@configuration/http";
 import { Injectable } from "@nestjs/common";
-import { internal } from "../../../packages/configuration/http";
-import { log, span } from "../../../packages/observability";
-import type { Dependencies } from "../services/types";
+import { log, span } from "@observability";
+import type { Dependencies } from "@order/services/types";
 
 @Injectable()
 export class OrderClient implements Dependencies {

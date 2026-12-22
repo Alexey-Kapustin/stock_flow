@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { missingDemand, scanLine } from "../../apps/inventory-service/models/reservation";
+import { missingDemand, scanLine } from "@inventory/models/reservation";
 
 test("domain and application do not import infrastructure adapters", async () => {
   const sources = new Bun.Glob("apps/*/{domain,application}/**/*.ts");

@@ -1,10 +1,10 @@
+import { auth, Command, key, parse } from "@configuration/http";
+import { id } from "@contracts";
+import { inspection, returnRequest } from "@contracts/network";
 import { Controller, Inject, Param, Post, Req } from "@nestjs/common";
+import { ReturnsService } from "@returns/services/returns.service";
 import type { FastifyRequest } from "fastify";
-import { auth, Command, key, parse } from "../../../packages/configuration/http";
-import { id } from "../../../packages/contracts";
-import { inspection, returnRequest } from "../../../packages/contracts/network";
 
-import { ReturnsService } from "../services/returns.service";
 @Controller("v1/returns")
 export class ReturnsController {
   constructor(@Inject(ReturnsService) private readonly returns: ReturnsService) {}

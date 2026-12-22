@@ -1,7 +1,7 @@
+import { type Db, identifier, json, type Tx } from "@configuration/database";
+import { type Event, envelope, eventsTopic } from "@contracts";
+import { log, traceHeaders } from "@observability";
 import { sql } from "kysely";
-import { type Db, identifier, json, type Tx } from "../configuration/database";
-import { type Event, envelope, eventsTopic } from "../contracts";
-import { log, traceHeaders } from "../observability";
 
 export function periodic(name: string, interval: number, work: () => Promise<void>) {
   let stopped = false;

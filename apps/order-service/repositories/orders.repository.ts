@@ -1,9 +1,9 @@
+import { type Db, identifier, json, lock, once, type Tx } from "@configuration/database";
+import { DATABASE } from "@configuration/tokens";
+import { publish } from "@messaging";
 import { Inject, Injectable } from "@nestjs/common";
+import type { Detail, Job, Orders, OrderTransaction, ProjectOrder, Row } from "@order/services/types";
 import { sql } from "kysely";
-import { type Db, identifier, json, lock, once, type Tx } from "../../../packages/configuration/database";
-import { DATABASE } from "../../../packages/configuration/tokens";
-import { publish } from "../../../packages/messaging";
-import type { Detail, Job, Orders, OrderTransaction, ProjectOrder, Row } from "../services/types";
 
 function orderTransaction(tx: Tx): OrderTransaction {
   return {

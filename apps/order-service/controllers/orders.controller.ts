@@ -1,10 +1,10 @@
+import { auth, Command, internalAuth, key, parse } from "@configuration/http";
+import { empty, id, order } from "@contracts";
 import { Controller, Get, HttpCode, Inject, Param, Post, Req } from "@nestjs/common";
+import { traceHeaders } from "@observability";
+import { OrdersService } from "@order/services/orders.service";
 import type { FastifyRequest } from "fastify";
-import { auth, Command, internalAuth, key, parse } from "../../../packages/configuration/http";
-import { empty, id, order } from "../../../packages/contracts";
-import { traceHeaders } from "../../../packages/observability";
 
-import { OrdersService } from "../services/orders.service";
 @Controller("v1/orders")
 export class OrdersController {
   constructor(@Inject(OrdersService) private readonly orders: OrdersService) {}

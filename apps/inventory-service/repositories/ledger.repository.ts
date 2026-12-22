@@ -1,11 +1,10 @@
+import { type Db, lock, type Tx } from "@configuration/database";
+import { conflict } from "@configuration/errors";
+import { DATABASE } from "@configuration/tokens";
+import type { StockState } from "@contracts";
+import type { MoveContext, Point, Scope } from "@inventory/services/types";
 import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "kysely";
-import { type Db, lock, type Tx } from "../../../packages/configuration/database";
-import { conflict } from "../../../packages/configuration/errors";
-import { DATABASE } from "../../../packages/configuration/tokens";
-import type { StockState } from "../../../packages/contracts";
-
-import type { MoveContext, Point, Scope } from "../services/types";
 export const stockLock = (tx: Tx, scope: Scope) => lock(tx, "stock", [scope.merchant, scope.warehouse]);
 
 export async function move(

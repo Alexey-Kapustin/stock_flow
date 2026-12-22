@@ -1,4 +1,4 @@
-import type { Event } from "./index";
+import type { Event } from "@contracts/index";
 
 export type Actor = { merchant: string; actor: string; warehouse?: string };
 export interface DocumentTransaction {

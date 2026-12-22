@@ -1,12 +1,12 @@
+import { conflict, Failure, missing } from "@configuration/errors";
+import type { FulfillmentAction } from "@contracts";
+import type { Sync } from "@contracts/network";
 import { Inject, Injectable } from "@nestjs/common";
-import { conflict, Failure, missing } from "../../../packages/configuration/errors";
-import type { FulfillmentAction } from "../../../packages/contracts";
-import type { Sync } from "../../../packages/contracts/network";
-import { PickingClient } from "../clients/picking.client";
-import { taskView } from "../models/task";
-import { TasksRepository } from "../repositories/tasks.repository";
-import { pickingRoute } from "./route";
-import type { Actor, TaskKind } from "./types";
+import { PickingClient } from "@picking/clients/picking.client";
+import { taskView } from "@picking/models/task";
+import { TasksRepository } from "@picking/repositories/tasks.repository";
+import { pickingRoute } from "@picking/services/route";
+import type { Actor, TaskKind } from "@picking/services/types";
 
 @Injectable()
 export class PickingService {

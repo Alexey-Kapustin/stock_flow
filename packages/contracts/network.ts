@@ -1,5 +1,5 @@
+import { id, item, quantity, scan } from "@contracts/index";
 import { z } from "zod";
-import { id, item, quantity, scan } from "./index";
 
 export const transfer = z
   .strictObject({

@@ -1,6 +1,6 @@
-import { type Graph, route } from "../../../algorithms/pathfinding";
-import { conflict } from "../../../packages/configuration/errors";
-import type { ReservationLine } from "../../../packages/contracts";
+import { type Graph, route } from "@algorithms/pathfinding";
+import { conflict } from "@configuration/errors";
+import type { ReservationLine } from "@contracts";
 
 export type Cell = { location: string; x: number; y: number };
 export function pickingRoute(lines: ReservationLine[], cells: Cell[]) {

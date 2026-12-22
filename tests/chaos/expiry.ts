@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { pickingTaskId, warehouseId } from "../../packages/contracts";
-import { client, until } from "../../packages/testing/client";
-import type { Balance } from "../../tools/warehouse-simulator";
+import { pickingTaskId, warehouseId } from "@contracts";
+import type { Balance } from "@simulator";
+import { client, until } from "@testing/client";
 
 const runId = `expiry-${Date.now()}`;
 const api = client("M-02");

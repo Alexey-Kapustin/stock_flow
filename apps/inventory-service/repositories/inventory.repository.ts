@@ -1,12 +1,12 @@
+import { type Db, identifier, lock, once, type Tx } from "@configuration/database";
+import { conflict } from "@configuration/errors";
+import { DATABASE } from "@configuration/tokens";
+import type { ReservationLine } from "@contracts";
+import { move, stockLock } from "@inventory/repositories/ledger.repository";
+import type { InventoryStore, InventoryTransaction, ReservationRecord } from "@inventory/services/types";
+import { publish } from "@messaging";
 import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "kysely";
-import { type Db, identifier, lock, once, type Tx } from "../../../packages/configuration/database";
-import { conflict } from "../../../packages/configuration/errors";
-import { DATABASE } from "../../../packages/configuration/tokens";
-import type { ReservationLine } from "../../../packages/contracts";
-import { publish } from "../../../packages/messaging";
-import type { InventoryStore, InventoryTransaction, ReservationRecord } from "../services/types";
-import { move, stockLock } from "./ledger.repository";
 
 type PgReservation = Omit<ReservationRecord, "expiresAt"> & { expiresAt: Date };
 const selection = sql`reservation_id as "reservationId", order_id as "orderId", warehouse as "warehouseId",
@@ -180,7 +180,7 @@ function transaction(tx: Tx): InventoryTransaction {
     },
     async dispute(merchant, id) {
       return (
-        await sql<import("../services/types").Dispute>`
+        await sql<import("@inventory/services/types").Dispute>`
         select merchant, warehouse, sku, lot, location, quantity, order_id as "orderId" from stock_disputes
         where merchant = ${merchant} and id = ${id}`.execute(tx)
       ).rows[0];

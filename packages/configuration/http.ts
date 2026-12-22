@@ -1,11 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
+import { Failure, invalid } from "@configuration/errors";
+import { demoWarehouses, id, warehouseId } from "@contracts";
 import { ApiBody, ApiHeader } from "@nestjs/swagger";
+import { traceHeaders } from "@observability";
 import type { FastifyRequest } from "fastify";
 import { Agent, type RequestInit, fetch as undiciFetch } from "undici/index.js";
 import { z } from "zod";
-import { demoWarehouses, id, warehouseId } from "../contracts";
-import { traceHeaders } from "../observability";
-import { Failure, invalid } from "./errors";
 
 type Role = "merchant" | "receiver" | "picker" | "packer" | "supervisor";
 export type Identity = { merchant: string; actor: string; role: Role; warehouse?: string };

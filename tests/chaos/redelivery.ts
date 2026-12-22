@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
+import { identifier } from "@configuration/database";
+import { type Event, eventsTopic } from "@contracts";
+import { until } from "@testing/client";
 import { Kafka, Partitioners } from "kafkajs";
 import { Pool } from "pg";
-import { identifier } from "../../packages/configuration/database";
-import { type Event, eventsTopic } from "../../packages/contracts";
-import { until } from "../../packages/testing/client";
 
 const connectionString = process.env.VERIFICATION_DATABASE_URL;
 const brokers = process.env.KAFKA_BROKERS?.split(",");

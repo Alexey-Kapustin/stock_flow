@@ -1,7 +1,7 @@
+import { internal } from "@configuration/http";
 import { Injectable } from "@nestjs/common";
-import { internal } from "../../../packages/configuration/http";
-import type { Cell } from "../services/route";
-import type { Actor, Inventory } from "../services/types";
+import type { Cell } from "@picking/services/route";
+import type { Actor, Inventory } from "@picking/services/types";
 @Injectable()
 export class PickingClient {
   inventory: Inventory = (who, orderId, action, key) =>

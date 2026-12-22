@@ -1,4 +1,8 @@
 import "reflect-metadata";
+import { type Db, database, migrate } from "@configuration/database";
+import { Failure } from "@configuration/errors";
+import { DATABASE, SERVICE_NAME } from "@configuration/tokens";
+import { connectKafka } from "@messaging/kafka";
 import {
   Controller,
   Get,
@@ -13,14 +17,10 @@ import {
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import { httpDuration, log, logger, registry, telemetry } from "@observability";
 import { context, isSpanContextValid, propagation, SpanStatusCode, trace } from "@opentelemetry/api";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { sql } from "kysely";
-import { connectKafka } from "../messaging/kafka";
-import { httpDuration, log, logger, registry, telemetry } from "../observability";
-import { type Db, database, migrate } from "./database";
-import { Failure } from "./errors";
-import { DATABASE, SERVICE_NAME } from "./tokens";
 
 @Controller()
 class OperationsController {

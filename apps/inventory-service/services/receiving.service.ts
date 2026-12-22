@@ -1,15 +1,10 @@
+import { conflict, missing } from "@configuration/errors";
+import { type putawayCommand, quarantineLocation, type receiptCommand, receivingLocation } from "@contracts";
+import { InventoryRepository } from "@inventory/repositories/inventory.repository";
+import { checkCapacity, type StorageLimit } from "@inventory/services/capacity";
+import { type Actor, point } from "@inventory/services/types";
 import { Inject, Injectable } from "@nestjs/common";
 import type { z } from "zod";
-import { conflict, missing } from "../../../packages/configuration/errors";
-import {
-  type putawayCommand,
-  quarantineLocation,
-  type receiptCommand,
-  receivingLocation,
-} from "../../../packages/contracts";
-import { InventoryRepository } from "../repositories/inventory.repository";
-import { checkCapacity, type StorageLimit } from "./capacity";
-import { type Actor, point } from "./types";
 
 @Injectable()
 export class StockReceivingService {

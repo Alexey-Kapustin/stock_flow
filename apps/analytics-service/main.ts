@@ -1,5 +1,5 @@
-import { bootstrap } from "../../packages/configuration/bootstrap";
-import { AppModule } from "./app.module";
+import { AppModule } from "@analytics/app.module";
+import { bootstrap } from "@configuration/bootstrap";
 
 await bootstrap("analytics-service", AppModule, {
   migrations: `${import.meta.dir}/migrations`,

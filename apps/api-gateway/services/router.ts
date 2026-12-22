@@ -1,4 +1,4 @@
-import { missing } from "../../../packages/configuration/errors";
+import { missing } from "@configuration/errors";
 
 const routes = {
   me: "identity",

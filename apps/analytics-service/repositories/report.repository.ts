@@ -1,8 +1,8 @@
+import type { Db, Tx } from "@configuration/database";
+import { DATABASE } from "@configuration/tokens";
+import type { Event } from "@contracts";
 import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "kysely";
-import type { Db, Tx } from "../../../packages/configuration/database";
-import { DATABASE } from "../../../packages/configuration/tokens";
-import type { Event } from "../../../packages/contracts";
 
 export async function project(tx: Tx, event: Event) {
   if (!event.type.startsWith("order.")) return;

@@ -1,5 +1,5 @@
-import { type Progress, shipment } from "../models/plan";
-import type { Dependencies, Job, Orders, OrderTransaction } from "./types";
+import { type Progress, shipment } from "@order/models/plan";
+import type { Dependencies, Job, Orders, OrderTransaction } from "@order/services/types";
 
 const maxAttempts = 3;
 export type StepTransaction = Pick<OrderTransaction, "identify" | "save" | "progress" | "lock" | "publish" | "finish">;

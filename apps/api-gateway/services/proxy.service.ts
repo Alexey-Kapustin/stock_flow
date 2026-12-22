@@ -1,8 +1,8 @@
+import { route } from "@api-gateway/services/router";
+import { httpFetch, serviceUrl } from "@configuration/http";
 import { Injectable } from "@nestjs/common";
+import { traceHeaders } from "@observability";
 import type { FastifyRequest } from "fastify";
-import { httpFetch, serviceUrl } from "../../../packages/configuration/http";
-import { traceHeaders } from "../../../packages/observability";
-import { route } from "../services/router";
 
 @Injectable()
 export class ProxyService {

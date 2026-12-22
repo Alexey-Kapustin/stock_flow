@@ -1,4 +1,4 @@
-import { type Demand, pickingTaskId, type Reservation, shipmentId } from "../../../packages/contracts";
+import { type Demand, pickingTaskId, type Reservation, shipmentId } from "@contracts";
 
 export type Part = { partId: string; warehouseId: string; items: Demand[] };
 export type Plan = { planId: string; attempt: number; cost: number; parts: Part[] };

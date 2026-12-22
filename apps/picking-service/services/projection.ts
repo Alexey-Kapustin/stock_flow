@@ -1,6 +1,6 @@
-import { type Event, type Reservation, readyPlan, reservation } from "../../../packages/contracts";
-import { taskFor } from "../models/task";
-import type { Projection } from "./types";
+import { type Event, type Reservation, readyPlan, reservation } from "@contracts";
+import { taskFor } from "@picking/models/task";
+import type { Projection } from "@picking/services/types";
 
 export async function projectTask(
   tx: Projection,

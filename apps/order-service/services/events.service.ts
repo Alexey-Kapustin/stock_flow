@@ -1,11 +1,11 @@
+import type { Tx } from "@configuration/database";
+import type { Event } from "@contracts";
+import type { EventHandler } from "@messaging/events.controller";
+import { reservationUpdate } from "@messaging/reservation";
 import { Injectable } from "@nestjs/common";
-import type { Tx } from "../../../packages/configuration/database";
-import type { Event } from "../../../packages/contracts";
-import type { EventHandler } from "../../../packages/messaging/events.controller";
-import { reservationUpdate } from "../../../packages/messaging/reservation";
-import { fulfillmentTime } from "../../../packages/observability";
-import { orderProjection } from "../repositories/orders.repository";
-import { projectOrder } from "./projection";
+import { fulfillmentTime } from "@observability";
+import { orderProjection } from "@order/repositories/orders.repository";
+import { projectOrder } from "@order/services/projection";
 
 @Injectable()
 export class OrderEventsService implements EventHandler {

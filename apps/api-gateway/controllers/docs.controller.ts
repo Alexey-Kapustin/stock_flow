@@ -1,5 +1,6 @@
+import { DocsService } from "@api-gateway/services/docs.service";
 import { Controller, Get, Inject } from "@nestjs/common";
-import { DocsService } from "../services/docs.service";
+
 @Controller()
 export class DocsController {
   constructor(@Inject(DocsService) private readonly docs: DocsService) {}

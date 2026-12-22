@@ -1,8 +1,8 @@
+import type { Db } from "@configuration/database";
+import { reservationStates } from "@contracts";
+import { periodic } from "@messaging";
+import { updateStateSizes } from "@observability";
 import { sql } from "kysely";
-import type { Db } from "../../../packages/configuration/database";
-import { reservationStates } from "../../../packages/contracts";
-import { periodic } from "../../../packages/messaging";
-import { updateStateSizes } from "../../../packages/observability";
 
 export function monitor(db: Db) {
   return periodic("fulfillment metrics failed", 2000, async () => {

@@ -1,11 +1,11 @@
+import type { Db } from "@configuration/database";
+import { DATABASE } from "@configuration/tokens";
+import { periodic } from "@messaging";
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
-import type { Db } from "../../../packages/configuration/database";
-import { DATABASE } from "../../../packages/configuration/tokens";
-import { periodic } from "../../../packages/messaging";
-import { OrderClient } from "../clients/order.client";
-import { OrdersRepository } from "../repositories/orders.repository";
-import { processNext } from "../services/coordinator";
-import { monitor } from "./metrics";
+import { OrderClient } from "@order/clients/order.client";
+import { OrdersRepository } from "@order/repositories/orders.repository";
+import { processNext } from "@order/services/coordinator";
+import { monitor } from "@order/workers/metrics";
 
 @Injectable()
 export class JobsWorker implements OnApplicationBootstrap, OnModuleDestroy {

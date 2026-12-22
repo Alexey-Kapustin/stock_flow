@@ -1,11 +1,11 @@
+import { type Db, json, lock, once, type Tx } from "@configuration/database";
+import { DATABASE } from "@configuration/tokens";
+import type { Sync } from "@contracts/network";
+import { publish } from "@messaging";
 import { Inject, Injectable } from "@nestjs/common";
+import type { Task } from "@picking/models/task";
+import type { Actor, Projection, TaskKind, Tasks } from "@picking/services/types";
 import { sql } from "kysely";
-import { type Db, json, lock, once, type Tx } from "../../../packages/configuration/database";
-import { DATABASE } from "../../../packages/configuration/tokens";
-import type { Sync } from "../../../packages/contracts/network";
-import { publish } from "../../../packages/messaging";
-import type { Task } from "../models/task";
-import type { Actor, Projection, TaskKind, Tasks } from "../services/types";
 
 const taskColumns = sql`task_id as "taskId", shipment_id as "shipmentId", snapshot`;
 @Injectable()

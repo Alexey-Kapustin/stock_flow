@@ -1,6 +1,6 @@
+import { missing } from "@configuration/errors";
 import { Inject, Injectable } from "@nestjs/common";
-import { missing } from "../../../packages/configuration/errors";
-import { WarehousesRepository } from "../repositories/warehouses.repository";
+import { WarehousesRepository } from "@warehouse/repositories/warehouses.repository";
 
 @Injectable()
 export class WarehousesService {

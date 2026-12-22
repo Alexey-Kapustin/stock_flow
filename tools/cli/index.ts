@@ -1,12 +1,12 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
-import { database } from "../../packages/configuration/database";
-import { pickingTaskId } from "../../packages/contracts";
-import { replay } from "../../packages/messaging";
-import { ApiError, client, type Tenant } from "../../packages/testing/client";
-import { load, simulate } from "../warehouse-simulator";
-import { partialReturn } from "../warehouse-simulator/network";
-import { compete } from "../warehouse-simulator/replan";
+import { database } from "@configuration/database";
+import { pickingTaskId } from "@contracts";
+import { replay } from "@messaging";
+import { load, simulate } from "@simulator";
+import { partialReturn } from "@simulator/network";
+import { compete } from "@simulator/replan";
+import { ApiError, client, type Tenant } from "@testing/client";
 
 const { values, positionals } = parseArgs({
   args: Bun.argv.slice(2),

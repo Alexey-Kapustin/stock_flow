@@ -1,10 +1,10 @@
+import { auth, Command, type Identity, key, parse } from "@configuration/http";
+import { claim, empty, type FulfillmentAction, id, scan, shortage } from "@contracts";
+import { sync } from "@contracts/network";
 import { Controller, Get, Inject, Param, Post, Req } from "@nestjs/common";
+import { PickingService } from "@picking/services/picking.service";
 import type { FastifyRequest } from "fastify";
-import { auth, Command, type Identity, key, parse } from "../../../packages/configuration/http";
-import { claim, empty, type FulfillmentAction, id, scan, shortage } from "../../../packages/contracts";
-import { sync } from "../../../packages/contracts/network";
 
-import { PickingService } from "../services/picking.service";
 @Controller()
 export class TasksController {
   constructor(@Inject(PickingService) private readonly picking: PickingService) {}

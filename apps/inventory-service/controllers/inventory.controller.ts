@@ -1,9 +1,9 @@
+import { missing } from "@configuration/errors";
+import { auth, Command, key, parse } from "@configuration/http";
+import { id } from "@contracts";
 import { Controller, Get, Inject, Param, Post, Query, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
-import { missing } from "../../../packages/configuration/errors";
-import { auth, Command, key, parse } from "../../../packages/configuration/http";
-import { id } from "../../../packages/contracts";
 
 function scope(req: FastifyRequest, requested?: string) {
   const { warehouse } = auth(req);
@@ -12,8 +12,9 @@ function scope(req: FastifyRequest, requested?: string) {
 }
 const count = z.strictObject({ found: z.number().int().min(0).max(1_000_000) });
 
-import { LedgerRepository } from "../repositories/ledger.repository";
-import { StockReceivingService } from "../services/receiving.service";
+import { LedgerRepository } from "@inventory/repositories/ledger.repository";
+import { StockReceivingService } from "@inventory/services/receiving.service";
+
 @Controller()
 export class InventoryController {
   constructor(

@@ -1,4 +1,4 @@
-import type { ReturnRequest, Shipment } from "../../../packages/contracts/network";
+import type { ReturnRequest, Shipment } from "@contracts/network";
 
 export function returnedLines(shipment: Shipment, request: ReturnRequest, previous: number) {
   let remaining = request.quantity;

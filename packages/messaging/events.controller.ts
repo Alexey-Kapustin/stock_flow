@@ -1,8 +1,8 @@
+import type { Tx } from "@configuration/database";
+import { type Event, eventsTopic } from "@contracts";
+import { InboxService } from "@messaging/inbox.service";
 import { Controller, Inject } from "@nestjs/common";
 import { Ctx, EventPattern, type KafkaContext } from "@nestjs/microservices";
-import type { Tx } from "../configuration/database";
-import { type Event, eventsTopic } from "../contracts";
-import { InboxService } from "./inbox.service";
 
 export abstract class EventHandler {
   abstract handle(tx: Tx, event: Event): Promise<void>;

@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { allocate } from "../../algorithms/allocation";
-import { packBoxes, valid } from "../../algorithms/bin-packing";
-import { route } from "../../apps/api-gateway/services/router";
-import { aggregate } from "../../apps/order-service/models/plan";
-import { type StepTransaction, step } from "../../apps/order-service/services/coordinator";
-import type { Dependencies, Job } from "../../apps/order-service/services/types";
-import type { Reservation } from "../../packages/contracts";
+import { allocate } from "@algorithms/allocation";
+import { packBoxes, valid } from "@algorithms/bin-packing";
+import { route } from "@api-gateway/services/router";
+import type { Reservation } from "@contracts";
+import { aggregate } from "@order/models/plan";
+import { type StepTransaction, step } from "@order/services/coordinator";
+import type { Dependencies, Job } from "@order/services/types";
 
 const rates = [
   { warehouseId: "MSK", cost: 250, dispatchMinutes: 30, distanceKm: 20 },

@@ -1,10 +1,10 @@
+import { auth, Command, key, parse } from "@configuration/http";
+import { id } from "@contracts";
+import { arrival, transfer } from "@contracts/network";
 import { Controller, Inject, Param, Post, Req } from "@nestjs/common";
+import { TransfersService } from "@warehouse/services/transfers.service";
 import type { FastifyRequest } from "fastify";
-import { auth, Command, key, parse } from "../../../packages/configuration/http";
-import { id } from "../../../packages/contracts";
-import { arrival, transfer } from "../../../packages/contracts/network";
 
-import { TransfersService } from "../services/transfers.service";
 @Controller("v1/transfers")
 export class TransfersController {
   constructor(@Inject(TransfersService) private readonly transfers: TransfersService) {}

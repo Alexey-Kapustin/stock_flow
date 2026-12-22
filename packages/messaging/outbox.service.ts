@@ -1,11 +1,11 @@
+import type { Db } from "@configuration/database";
+import { DATABASE, SERVICE_NAME } from "@configuration/tokens";
+import { deadLettersTopic, eventsTopic } from "@contracts";
+import { periodic } from "@messaging/index";
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
+import { eventCount, outboxAge, span, stateSize, traceHeaders } from "@observability";
 import { Kafka, logLevel, Partitioners } from "kafkajs";
 import { sql } from "kysely";
-import type { Db } from "../configuration/database";
-import { DATABASE, SERVICE_NAME } from "../configuration/tokens";
-import { deadLettersTopic, eventsTopic } from "../contracts";
-import { eventCount, outboxAge, span, stateSize, traceHeaders } from "../observability";
-import { periodic } from "./index";
 
 type OutboxRow = {
   position: string;

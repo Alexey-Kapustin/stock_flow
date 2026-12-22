@@ -1,5 +1,5 @@
+import { httpFetch, type Service, serviceUrl } from "@configuration/http";
 import { Injectable } from "@nestjs/common";
-import { httpFetch, type Service, serviceUrl } from "../../../packages/configuration/http";
 
 const services: Service[] = [
   "identity",

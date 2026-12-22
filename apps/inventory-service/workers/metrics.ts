@@ -1,7 +1,7 @@
+import type { Db } from "@configuration/database";
+import { periodic } from "@messaging";
+import { stateSize } from "@observability";
 import { sql } from "kysely";
-import type { Db } from "../../../packages/configuration/database";
-import { periodic } from "../../../packages/messaging";
-import { stateSize } from "../../../packages/observability";
 
 export function monitor(db: Db) {
   return periodic("inventory metrics failed", 2000, async () => {

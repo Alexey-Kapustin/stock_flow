@@ -1,11 +1,11 @@
+import { type Db, identifier, json, lock, once, type Tx } from "@configuration/database";
+import { DATABASE } from "@configuration/tokens";
+import { fingerprint } from "@contracts/fingerprint";
+import type { TransferCommand } from "@contracts/network";
 import { Inject, Injectable } from "@nestjs/common";
+import type { ReceiptRecord } from "@receiving/models/receipt";
+import type { Receipts, ReceivingTransaction } from "@receiving/services/receiving.service";
 import { sql } from "kysely";
-import { type Db, identifier, json, lock, once, type Tx } from "../../../packages/configuration/database";
-import { DATABASE } from "../../../packages/configuration/tokens";
-import { fingerprint } from "../../../packages/contracts/fingerprint";
-import type { TransferCommand } from "../../../packages/contracts/network";
-import type { ReceiptRecord } from "../models/receipt";
-import type { Receipts, ReceivingTransaction } from "../services/receiving.service";
 
 export async function transferred(tx: Tx, merchant: string, id: string, transfer: TransferCommand) {
   const { to, sku, quantity, lot } = transfer;

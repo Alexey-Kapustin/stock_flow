@@ -10,7 +10,35 @@
     "forceConsistentCasingInFileNames": true,
     "outDir": "dist",
     "rootDir": ".",
-    "types": ["bun"]
+    "types": ["bun"],
+    "paths": {
+      "@algorithms/*": ["./algorithms/*"],
+      "@contracts": ["./packages/contracts/index.ts"],
+      "@contracts/*": ["./packages/contracts/*"],
+      "@configuration/*": ["./packages/configuration/*"],
+      "@messaging": ["./packages/messaging/index.ts"],
+      "@messaging/*": ["./packages/messaging/*"],
+      "@observability": ["./packages/observability/index.ts"],
+      "@observability/*": ["./packages/observability/*"],
+      "@testing/*": ["./packages/testing/*"],
+      "@allocation/*": ["./apps/allocation-service/*"],
+      "@analytics/*": ["./apps/analytics-service/*"],
+      "@api-gateway/*": ["./apps/api-gateway/*"],
+      "@billing/*": ["./apps/billing-service/*"],
+      "@catalog/*": ["./apps/catalog-service/*"],
+      "@identity/*": ["./apps/identity-service/*"],
+      "@inventory/*": ["./apps/inventory-service/*"],
+      "@order/*": ["./apps/order-service/*"],
+      "@packing/*": ["./apps/packing-service/*"],
+      "@picking/*": ["./apps/picking-service/*"],
+      "@receiving/*": ["./apps/receiving-service/*"],
+      "@returns/*": ["./apps/returns-service/*"],
+      "@shipping/*": ["./apps/shipping-service/*"],
+      "@warehouse/*": ["./apps/warehouse-service/*"],
+      "@cli/*": ["./tools/cli/*"],
+      "@simulator": ["./tools/warehouse-simulator/index.ts"],
+      "@simulator/*": ["./tools/warehouse-simulator/*"]
+    }
   },
   "include": ["apps", "packages", "tools", "tests"]
 }

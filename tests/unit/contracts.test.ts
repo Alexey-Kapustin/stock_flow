@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { fingerprint } from "../../packages/configuration/database";
-import { order, receipt, scan, warehouseId } from "../../packages/contracts";
-import { randomSequence } from "../../tools/warehouse-simulator";
+import { fingerprint } from "@configuration/database";
+import { order, receipt, scan, warehouseId } from "@contracts";
+import { randomSequence } from "@simulator";
 
 test("the order contract rejects duplicate SKUs and fractional quantities", () => {
   const item = { sku: "KB-01", quantity: 1 };

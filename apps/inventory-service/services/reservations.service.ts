@@ -1,12 +1,12 @@
+import { conflict, missing } from "@configuration/errors";
+import type { FulfillmentAction, ReservationLine, ReserveCommand } from "@contracts";
+import { ReservationViolation } from "@inventory/models/reservation";
+import { InventoryRepository } from "@inventory/repositories/inventory.repository";
+import { snapshot } from "@inventory/services/snapshot";
+import { allocate, allocateLines } from "@inventory/services/stock-selection";
+import { release, transition } from "@inventory/services/transitions";
+import type { Actor, InventoryTransaction, ReservationRecord, Transition } from "@inventory/services/types";
 import { Inject, Injectable } from "@nestjs/common";
-import { conflict, missing } from "../../../packages/configuration/errors";
-import type { FulfillmentAction, ReservationLine, ReserveCommand } from "../../../packages/contracts";
-import { ReservationViolation } from "../models/reservation";
-import { InventoryRepository } from "../repositories/inventory.repository";
-import { snapshot } from "./snapshot";
-import { allocate, allocateLines } from "./stock-selection";
-import { release, transition } from "./transitions";
-import type { Actor, InventoryTransaction, ReservationRecord, Transition } from "./types";
 
 async function find(tx: InventoryTransaction, merchant: string, order: string, locked = false) {
   const row = await tx.reservation(merchant, order, locked);

@@ -1,9 +1,22 @@
-import { conflict } from "../../../packages/configuration/errors";
-import { type FulfillmentAction, type ReservationLine, shippingLocation } from "../../../packages/contracts";
-import { missingDemand, remaining, requireState, requireWorker, scanLine, shortageLine } from "../models/reservation";
-import { snapshot } from "./snapshot";
-import { allocate, allocateLines } from "./stock-selection";
-import { type InventoryTransaction, type MoveContext, point, type ReservationRecord, type Transition } from "./types";
+import { conflict } from "@configuration/errors";
+import { type FulfillmentAction, type ReservationLine, shippingLocation } from "@contracts";
+import {
+  missingDemand,
+  remaining,
+  requireState,
+  requireWorker,
+  scanLine,
+  shortageLine,
+} from "@inventory/models/reservation";
+import { snapshot } from "@inventory/services/snapshot";
+import { allocate, allocateLines } from "@inventory/services/stock-selection";
+import {
+  type InventoryTransaction,
+  type MoveContext,
+  point,
+  type ReservationRecord,
+  type Transition,
+} from "@inventory/services/types";
 
 export async function transition(
   tx: InventoryTransaction,

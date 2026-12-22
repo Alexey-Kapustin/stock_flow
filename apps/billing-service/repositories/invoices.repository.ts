@@ -1,9 +1,9 @@
+import type { Charge } from "@billing/models/tariff";
+import type { Store } from "@billing/services/invoices.service";
+import { type Db, json, once, type Tx } from "@configuration/database";
+import { DATABASE } from "@configuration/tokens";
 import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "kysely";
-import { type Db, json, once, type Tx } from "../../../packages/configuration/database";
-import { DATABASE } from "../../../packages/configuration/tokens";
-import type { Charge } from "../models/tariff";
-import type { Store } from "../services/invoices.service";
 
 type Invoice = Awaited<ReturnType<Store["close"]>>;
 export async function accrue(tx: Tx, merchant: string, id: string, source: string, line: Charge) {

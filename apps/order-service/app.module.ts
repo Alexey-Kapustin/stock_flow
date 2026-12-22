@@ -1,13 +1,13 @@
+import { EventHandler, EventsController } from "@messaging/events.controller";
+import { InboxService } from "@messaging/inbox.service";
+import { OutboxService } from "@messaging/outbox.service";
 import { Module } from "@nestjs/common";
-import { EventHandler, EventsController } from "../../packages/messaging/events.controller";
-import { InboxService } from "../../packages/messaging/inbox.service";
-import { OutboxService } from "../../packages/messaging/outbox.service";
-import { OrderClient } from "./clients/order.client";
-import { InternalOrdersController, OrdersController } from "./controllers/orders.controller";
-import { OrdersRepository } from "./repositories/orders.repository";
-import { OrderEventsService } from "./services/events.service";
-import { OrdersService } from "./services/orders.service";
-import { JobsWorker } from "./workers/jobs.worker";
+import { OrderClient } from "@order/clients/order.client";
+import { InternalOrdersController, OrdersController } from "@order/controllers/orders.controller";
+import { OrdersRepository } from "@order/repositories/orders.repository";
+import { OrderEventsService } from "@order/services/events.service";
+import { OrdersService } from "@order/services/orders.service";
+import { JobsWorker } from "@order/workers/jobs.worker";
 
 @Module({
   controllers: [OrdersController, InternalOrdersController, EventsController],

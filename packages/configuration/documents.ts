@@ -1,9 +1,9 @@
+import { type Db, json, lock, once, type Tx } from "@configuration/database";
+import { DATABASE } from "@configuration/tokens";
+import type { Documents, DocumentTransaction } from "@contracts/documents";
+import { publish } from "@messaging";
 import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "kysely";
-import type { Documents, DocumentTransaction } from "../contracts/documents";
-import { publish } from "../messaging";
-import { type Db, json, lock, once, type Tx } from "./database";
-import { DATABASE } from "./tokens";
 
 @Injectable()
 export class DocumentsRepository implements Documents {

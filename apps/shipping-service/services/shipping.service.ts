@@ -1,11 +1,11 @@
+import { DocumentsRepository } from "@configuration/documents";
+import { conflict, missing } from "@configuration/errors";
+import { ShipmentClient } from "@configuration/shipment";
+import type { Reservation } from "@contracts";
+import type { Actor, DocumentTransaction } from "@contracts/documents";
+import type { Shipment, Tracking } from "@contracts/network";
 import { Inject, Injectable } from "@nestjs/common";
-import { DocumentsRepository } from "../../../packages/configuration/documents";
-import { conflict, missing } from "../../../packages/configuration/errors";
-import { ShipmentClient } from "../../../packages/configuration/shipment";
-import type { Reservation } from "../../../packages/contracts";
-import type { Actor, DocumentTransaction } from "../../../packages/contracts/documents";
-import type { Shipment, Tracking } from "../../../packages/contracts/network";
-import { advance, dispatched } from "../models/shipment";
+import { advance, dispatched } from "@shipping/models/shipment";
 
 export async function recordDispatch(tx: DocumentTransaction, merchant: string, row: Reservation) {
   const shipment = dispatched(row);

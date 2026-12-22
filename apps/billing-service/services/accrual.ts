@@ -1,6 +1,6 @@
-import { type Event, reservation } from "../../../packages/contracts";
-import { returnedStock } from "../../../packages/contracts/network";
-import { charge } from "../models/tariff";
+import { charge } from "@billing/models/tariff";
+import { type Event, reservation } from "@contracts";
+import { returnedStock } from "@contracts/network";
 
 export function operationCharge(event: Event) {
   if (event.type !== "inventory.reservation.shipped.v1" && event.type !== "inventory.return.inspected.v1") return;
