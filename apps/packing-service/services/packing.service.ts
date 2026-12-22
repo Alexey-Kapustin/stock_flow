@@ -1,10 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { DocumentsRepository } from "../../../packages/configuration/documents";
-import { ShipmentClient } from "../../../packages/configuration/shipment";
 import { packBoxes } from "../../../algorithms/bin-packing";
-import type { Actor } from "../../../packages/contracts/documents";
-
+import { DocumentsRepository } from "../../../packages/configuration/documents";
 import { conflict } from "../../../packages/configuration/errors";
+import { ShipmentClient } from "../../../packages/configuration/shipment";
+import type { Actor } from "../../../packages/contracts/documents";
 
 @Injectable()
 export class PackingService {

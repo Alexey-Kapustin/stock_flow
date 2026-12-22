@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { DATABASE } from "../../../packages/configuration/tokens";
 import { sql } from "kysely";
 import type { Db, Tx } from "../../../packages/configuration/database";
+import { DATABASE } from "../../../packages/configuration/tokens";
 import type { Event } from "../../../packages/contracts";
 
 export async function project(tx: Tx, event: Event) {

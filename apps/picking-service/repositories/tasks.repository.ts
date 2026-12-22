@@ -1,11 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { DATABASE } from "../../../packages/configuration/tokens";
 import { sql } from "kysely";
-import { json, lock, once, type Db, type Tx } from "../../../packages/configuration/database";
-import { publish } from "../../../packages/messaging";
+import { type Db, json, lock, once, type Tx } from "../../../packages/configuration/database";
+import { DATABASE } from "../../../packages/configuration/tokens";
 import type { Sync } from "../../../packages/contracts/network";
-import type { Projection, Tasks, TaskKind, Actor } from "../services/types";
+import { publish } from "../../../packages/messaging";
 import type { Task } from "../models/task";
+import type { Actor, Projection, TaskKind, Tasks } from "../services/types";
 
 const taskColumns = sql`task_id as "taskId", shipment_id as "shipmentId", snapshot`;
 @Injectable()
@@ -22,9 +22,7 @@ export class TasksRepository implements Tasks {
   async list(merchant: string, warehouse?: string) {
     return (
       await sql<Task>`select ${taskColumns} from fulfillment where merchant = ${merchant}
-        and (${warehouse ?? null}::text is null or warehouse=${warehouse ?? null}) order by task_id`.execute(
-        this.db,
-      )
+        and (${warehouse ?? null}::text is null or warehouse=${warehouse ?? null}) order by task_id`.execute(this.db)
     ).rows;
   }
   async conflict(who: Actor, id: string, scan: Sync["scans"][number], reason: string) {

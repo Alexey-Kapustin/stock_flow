@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { fingerprint } from "../contracts/fingerprint";
+
 export { fingerprint } from "../contracts/fingerprint";
+
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Kysely, PostgresDialect, sql, type Transaction } from "kysely";
@@ -23,16 +25,21 @@ export function database() {
 }
 
 export async function migrate(db: Db, directory: string) {
-  await db.transaction().execute(async tx => {
+  await db.transaction().execute(async (tx) => {
     await sql`select pg_advisory_xact_lock(hashtext(current_schema()), 108)`.execute(tx);
     await sql`create table if not exists schema_migrations (name text primary key)`.execute(tx);
     const shared = join(import.meta.dir, "../messaging/000-shared.sql");
-    const files = [shared, ...(await readdir(directory)).filter(name => name.endsWith(".sql")).sort()
-      .map(name => join(directory, name))];
+    const files = [
+      shared,
+      ...(await readdir(directory))
+        .filter((name) => name.endsWith(".sql"))
+        .sort()
+        .map((name) => join(directory, name)),
+    ];
     const applied = await sql<{ name: string }>`select name from schema_migrations`.execute(tx);
     for (const file of files) {
       const name = file.split("/").at(-1)!;
-      if (applied.rows.some(row => row.name === name)) continue;
+      if (applied.rows.some((row) => row.name === name)) continue;
       await sql.raw(await readFile(file, "utf8")).execute(tx);
       await sql`insert into schema_migrations values (${name})`.execute(tx);
     }
@@ -40,9 +47,18 @@ export async function migrate(db: Db, directory: string) {
 }
 
 export async function lock(tx: Tx, namespace: string, parts: readonly string[]) {
-  await sql`select pg_advisory_xact_lock(hashtext(current_schema() || ':' || ${namespace}), hashtext(${JSON.stringify(parts)}))`.execute(tx);
+  await sql`select pg_advisory_xact_lock(hashtext(current_schema() || ':' || ${namespace}), hashtext(${JSON.stringify(parts)}))`.execute(
+    tx,
+  );
 }
-export async function once<T>(tx: Tx, merchant: string, kind: string, key: string, payload: unknown, run: () => Promise<T>): Promise<T> {
+export async function once<T>(
+  tx: Tx,
+  merchant: string,
+  kind: string,
+  key: string,
+  payload: unknown,
+  run: () => Promise<T>,
+): Promise<T> {
   await lock(tx, "command", [merchant, kind, key]);
   const hash = fingerprint(payload);
   const old = await sql<{ fingerprint: string; response: T }>`

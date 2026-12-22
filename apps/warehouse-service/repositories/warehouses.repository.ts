@@ -1,8 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { DATABASE } from "../../../packages/configuration/tokens";
-import type { ShippingRate } from "../../../packages/contracts";
 import { sql } from "kysely";
 import type { Db } from "../../../packages/configuration/database";
+import { DATABASE } from "../../../packages/configuration/tokens";
+import type { ShippingRate } from "../../../packages/contracts";
 
 @Injectable()
 export class WarehousesRepository {

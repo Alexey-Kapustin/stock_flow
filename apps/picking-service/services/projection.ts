@@ -1,4 +1,4 @@
-import { readyPlan, reservation, type Event, type Reservation } from "../../../packages/contracts";
+import { type Event, type Reservation, readyPlan, reservation } from "../../../packages/contracts";
 import { taskFor } from "../models/task";
 import type { Projection } from "./types";
 

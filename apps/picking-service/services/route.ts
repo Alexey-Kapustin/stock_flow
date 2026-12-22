@@ -1,4 +1,4 @@
-import { route, type Graph } from "../../../algorithms/pathfinding";
+import { type Graph, route } from "../../../algorithms/pathfinding";
 import { conflict } from "../../../packages/configuration/errors";
 import type { ReservationLine } from "../../../packages/contracts";
 

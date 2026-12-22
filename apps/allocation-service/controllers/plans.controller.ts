@@ -1,7 +1,7 @@
 import { Controller, Inject, Post, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
-import { allocationRequest } from "../../../packages/contracts";
 import { internalAuth, parse } from "../../../packages/configuration/http";
+import { allocationRequest } from "../../../packages/contracts";
 
 import { AllocationService } from "../services/planner.service";
 @Controller("internal/plans")

@@ -1,7 +1,7 @@
-import type { Db } from "../../../packages/configuration/database";
-import { periodic } from "../../../packages/messaging";
-import { orderStatus, reservationStates } from "../../../packages/contracts";
 import { sql } from "kysely";
+import type { Db } from "../../../packages/configuration/database";
+import { orderStatus, reservationStates } from "../../../packages/contracts";
+import { periodic } from "../../../packages/messaging";
 import { updateStateSizes } from "../../../packages/observability";
 
 export function monitor(db: Db) {

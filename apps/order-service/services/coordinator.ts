@@ -1,11 +1,8 @@
-import { shipment, type Progress } from "../models/plan";
+import { type Progress, shipment } from "../models/plan";
 import type { Dependencies, Job, Orders, OrderTransaction } from "./types";
 
 const maxAttempts = 3;
-export type StepTransaction = Pick<
-  OrderTransaction,
-  "identify" | "save" | "progress" | "lock" | "publish" | "finish"
->;
+export type StepTransaction = Pick<OrderTransaction, "identify" | "save" | "progress" | "lock" | "publish" | "finish">;
 export async function step(tx: StepTransaction, api: Dependencies, job: Job) {
   const { orderId, merchant, payload, progress } = job;
   const who = { merchant, actor: "order-worker" };

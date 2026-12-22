@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { DATABASE } from "../../../packages/configuration/tokens";
 import { sql } from "kysely";
 import type { Db } from "../../../packages/configuration/database";
+import { DATABASE } from "../../../packages/configuration/tokens";
 
 @Injectable()
 export class CatalogRepository {

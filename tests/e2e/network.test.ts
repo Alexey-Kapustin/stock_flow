@@ -1,7 +1,7 @@
-import { test, expect } from "bun:test";
+import { expect, test } from "bun:test";
 import { tmpdir } from "node:os";
-import { partialReturn } from "../../tools/warehouse-simulator/network";
 import { ApiError, client, until } from "../../packages/testing/client";
+import { partialReturn } from "../../tools/warehouse-simulator/network";
 
 test("split order, offline scans, partial delivery, return and invoice through gateway", async () => {
   const result = await partialReturn(Date.now(), tmpdir());
@@ -9,9 +9,9 @@ test("split order, offline scans, partial delivery, return and invoice through g
   expect(result.invoice.lines).toHaveLength(3);
   const api = client();
   const path = "/v1/invoices/" + result.orderId;
-  expect(
-    await api.post<typeof result.invoice>("gateway", path + "/close", "merchant", result.returnId, {}),
-  ).toEqual(result.invoice);
+  expect(await api.post<typeof result.invoice>("gateway", path + "/close", "merchant", result.returnId, {})).toEqual(
+    result.invoice,
+  );
   await expect(client("M-02").get("gateway", path + "/lines")).rejects.toMatchObject({ status: 404 });
   const first = result.shipments[0];
   await expect(client("M-02").get("gateway", "/v1/shipments/" + first.shipmentId)).rejects.toMatchObject({
@@ -55,10 +55,7 @@ test("20 units dispatched, 18 received, 2 still in transit", async () => {
   await expect(b.post("gateway", path, "receiver", lot + "-extra", { quantity: 3 })).rejects.toMatchObject({
     status: 409,
   });
-  const rows = await a.get<{ lot: string; quantity: number; state: string }[]>(
-    "gateway",
-    "/v1/inventory?sku=USB-01",
-  );
+  const rows = await a.get<{ lot: string; quantity: number; state: string }[]>("gateway", "/v1/inventory?sku=USB-01");
   const stock = rows.filter((r) => r.lot === lot);
   expect(stock.reduce((sum, r) => sum + r.quantity, 0)).toBe(20);
   expect(stock.find((r) => r.state === "IN_TRANSIT")?.quantity).toBe(2);
@@ -116,9 +113,7 @@ test("offline cancellation holds disputed units until recount", async () => {
   const line = task.lines[0];
   const result = await staff.post<{ status: string }[]>("gateway", path + "/scans/sync", "picker", lot, {
     assignmentVersion: task.version,
-    scans: [
-      { sequence: 1, scanId: lot, lineId: line.lineId, quantity: 1, location: line.location, barcode: line.sku },
-    ],
+    scans: [{ sequence: 1, scanId: lot, lineId: line.lineId, quantity: 1, location: line.location, barcode: line.sku }],
   });
   expect(result[0].status).toBe("CONFLICT");
   const stock = await staff.get<{ lot: string; state: string }[]>("gateway", "/v1/inventory", "supervisor");
@@ -149,10 +144,7 @@ test("network cancellation releases every part and forbids late claims", async (
   const path = "/v1/orders/" + orderId;
   const shipments = await until(
     async () => {
-      const tasks = await api.get<{ orderId: string; warehouseId: string; taskId: string }[]>(
-        "gateway",
-        "/v1/tasks",
-      );
+      const tasks = await api.get<{ orderId: string; warehouseId: string; taskId: string }[]>("gateway", "/v1/tasks");
       const mine = tasks.filter((t) => t.orderId === orderId);
       return mine.length === 2 ? mine : undefined;
     },

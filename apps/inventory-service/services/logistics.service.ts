@@ -1,9 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { InventoryRepository } from "../repositories/inventory.repository";
-import type { ReturnedStock, TransferCommand } from "../../../packages/contracts/network";
-import { checkCapacity, type StorageLimit } from "./capacity";
 import { conflict } from "../../../packages/configuration/errors";
-import { point, type Actor } from "./types";
+import type { ReturnedStock, TransferCommand } from "../../../packages/contracts/network";
+import { InventoryRepository } from "../repositories/inventory.repository";
+import { checkCapacity, type StorageLimit } from "./capacity";
+import { type Actor, point } from "./types";
 
 @Injectable()
 export class LogisticsService {
@@ -17,9 +17,7 @@ export class LogisticsService {
         const ctx = { merchant, actor, warehouse: from, operation: tx.identify("op"), receiptId: transferId };
         const transit = point(transferId, "IN_TRANSIT");
         if (action === "SEND") {
-          const row = (await tx.candidates(ctx, [body.sku])).find(
-            (l) => l.lot === body.lot && l.location === location,
-          );
+          const row = (await tx.candidates(ctx, [body.sku])).find((l) => l.lot === body.lot && l.location === location);
           if (!row || row.quantity < body.quantity) throw conflict("INSUFFICIENT_STOCK");
           await tx.move(ctx, "TRANSFER_SEND", body, point(location, "AVAILABLE"), transit);
         } else {

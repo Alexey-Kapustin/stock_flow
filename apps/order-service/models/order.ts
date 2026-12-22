@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { type order } from "../../../packages/contracts";
+import type { order } from "../../../packages/contracts";
 
 export type OrderInput = z.infer<typeof order>;
 export const accepted = (orderId: string, externalOrderId: string) => ({

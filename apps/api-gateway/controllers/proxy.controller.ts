@@ -1,7 +1,9 @@
-import { All, Controller, Inject, Req, Res } from "@nestjs/common";
-import type { FastifyRequest, FastifyReply } from "fastify";
+import { All, Controller, Inject, Req, Res, UseGuards } from "@nestjs/common";
+import { ThrottlerGuard } from "@nestjs/throttler";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { ProxyService } from "../services/proxy.service";
 @Controller("v1")
+@UseGuards(ThrottlerGuard)
 export class ProxyController {
   constructor(@Inject(ProxyService) private readonly service: ProxyService) {}
   @All([":resource", ":resource/:id", ":resource/:id/:action", ":resource/:id/:action/:verb"])

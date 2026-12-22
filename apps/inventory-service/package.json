@@ -1,1 +1,5 @@
-{ "name": "@stockflow/inventory-service", "version": "0.1.0", "private": true }
+{
+  "name": "@stockflow/inventory-service",
+  "version": "0.1.0",
+  "private": true
+}

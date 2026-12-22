@@ -1,8 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { DATABASE } from "../../../packages/configuration/tokens";
 import { sql } from "kysely";
-import { identifier, lock, once, type Db, type Tx } from "../../../packages/configuration/database";
+import { type Db, identifier, lock, once, type Tx } from "../../../packages/configuration/database";
 import { conflict } from "../../../packages/configuration/errors";
+import { DATABASE } from "../../../packages/configuration/tokens";
 import type { ReservationLine } from "../../../packages/contracts";
 import { publish } from "../../../packages/messaging";
 import type { InventoryStore, InventoryTransaction, ReservationRecord } from "../services/types";
@@ -66,9 +66,7 @@ function transaction(tx: Tx): InventoryTransaction {
       );
     },
     async pinPlan(merchant, planId) {
-      await sql`update reservations set pinned = true where merchant = ${merchant} and plan_id = ${planId}`.execute(
-        tx,
-      );
+      await sql`update reservations set pinned = true where merchant = ${merchant} and plan_id = ${planId}`.execute(tx);
     },
     async createReservation(scope, orderId, ttl, allocation) {
       const {

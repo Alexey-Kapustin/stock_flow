@@ -1,8 +1,8 @@
 import { Controller, Inject, Param, Post, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
-import { id } from "../../../packages/contracts";
-import { transfer, arrival } from "../../../packages/contracts/network";
 import { auth, Command, key, parse } from "../../../packages/configuration/http";
+import { id } from "../../../packages/contracts";
+import { arrival, transfer } from "../../../packages/contracts/network";
 
 import { TransfersService } from "../services/transfers.service";
 @Controller("v1/transfers")

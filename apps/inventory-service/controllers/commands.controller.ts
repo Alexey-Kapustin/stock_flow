@@ -1,16 +1,16 @@
-import { Controller, Inject, Get, Post, Req, Param } from "@nestjs/common";
+import { Controller, Get, Inject, Param, Post, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
-import { transferCommand, returnedStock } from "../../../packages/contracts/network";
+import { internalAuth, key, parse } from "../../../packages/configuration/http";
 import {
-  planCommand,
   fulfillmentAction,
   id,
+  planCommand,
   putawayCommand,
   receiptCommand,
   reserveCommand,
 } from "../../../packages/contracts";
-import { internalAuth, key, parse } from "../../../packages/configuration/http";
+import { returnedStock, transferCommand } from "../../../packages/contracts/network";
 
 const storage = z.object({
   location: id,
@@ -18,11 +18,12 @@ const storage = z.object({
   maxVolume: z.number().positive(),
   skus: z.record(id, z.object({ weight: z.number().positive(), volume: z.number().positive() })),
 });
+
 import { LedgerRepository } from "../repositories/ledger.repository";
+import { LogisticsService } from "../services/logistics.service";
+import { PlansService } from "../services/plans.service";
 import { StockReceivingService } from "../services/receiving.service";
 import { ReservationsService } from "../services/reservations.service";
-import { PlansService } from "../services/plans.service";
-import { LogisticsService } from "../services/logistics.service";
 @Controller()
 export class CommandsController {
   constructor(
@@ -82,11 +83,6 @@ export class CommandsController {
 
   @Post("internal/reservations/:order/actions")
   action(@Req() req: FastifyRequest, @Param("order") order: string) {
-    return this.reservations.execute(
-      internalAuth(req),
-      parse(id, order),
-      key(req),
-      parse(fulfillmentAction, req.body),
-    );
+    return this.reservations.execute(internalAuth(req), parse(id, order), key(req), parse(fulfillmentAction, req.body));
   }
 }

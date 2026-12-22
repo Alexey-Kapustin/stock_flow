@@ -1,10 +1,4 @@
-import type {
-  Event,
-  Reservation,
-  ReservationLine,
-  ReservationState,
-  StockState,
-} from "../../../packages/contracts";
+import type { Event, Reservation, ReservationLine, ReservationState, StockState } from "../../../packages/contracts";
 
 export type Actor = { merchant: string; actor: string };
 export type Scope = { merchant: string; warehouse: string };

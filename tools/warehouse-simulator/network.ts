@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { ApiError, client, until } from "../../packages/testing/client";
 import type { Reservation } from "../../packages/contracts";
+import { ApiError, client, until } from "../../packages/testing/client";
 
 type Part = { taskId: string; shipmentId: string; warehouseId: string; status: string };
 type Order = { status: string; planId: string; shipments: Part[] };
@@ -98,13 +98,9 @@ export async function partialReturn(seed: number, directory = "runs") {
       sku,
       quantity: 1,
     });
-    await client("M-01", first.warehouseId).post(
-      "gateway",
-      `/v1/returns/${returnId}/inspection`,
-      "receiver",
-      prefix,
-      { decision: "RESTOCK" },
-    );
+    await client("M-01", first.warehouseId).post("gateway", `/v1/returns/${returnId}/inspection`, "receiver", prefix, {
+      decision: "RESTOCK",
+    });
     actions.push("restocked " + returnId);
     const invoicePath = "/v1/invoices/" + orderId;
     await until(async () => {

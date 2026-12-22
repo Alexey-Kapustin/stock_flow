@@ -1,7 +1,7 @@
-import { Controller, Inject, Get, HttpCode, Param, Post, Req } from "@nestjs/common";
+import { Controller, Get, HttpCode, Inject, Param, Post, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
+import { auth, Command, internalAuth, key, parse } from "../../../packages/configuration/http";
 import { empty, id, order } from "../../../packages/contracts";
-import { internalAuth, auth, Command, key, parse } from "../../../packages/configuration/http";
 import { traceHeaders } from "../../../packages/observability";
 
 import { OrdersService } from "../services/orders.service";

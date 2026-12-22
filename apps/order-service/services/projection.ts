@@ -1,4 +1,4 @@
-import { orderStatus, reservation, type Event, type Reservation } from "../../../packages/contracts";
+import { type Event, orderStatus, type Reservation, reservation } from "../../../packages/contracts";
 import type { Shipment } from "../../../packages/contracts/network";
 import { aggregate, shipment } from "../models/plan";
 import type { ProjectOrder } from "./types";

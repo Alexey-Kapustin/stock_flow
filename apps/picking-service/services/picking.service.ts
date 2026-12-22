@@ -1,11 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { TasksRepository } from "../repositories/tasks.repository";
-import { PickingClient } from "../clients/picking.client";
-import type { FulfillmentAction } from "../../../packages/contracts";
-import { pickingRoute } from "./route";
-import type { Sync } from "../../../packages/contracts/network";
 import { conflict, Failure, missing } from "../../../packages/configuration/errors";
+import type { FulfillmentAction } from "../../../packages/contracts";
+import type { Sync } from "../../../packages/contracts/network";
+import { PickingClient } from "../clients/picking.client";
 import { taskView } from "../models/task";
+import { TasksRepository } from "../repositories/tasks.repository";
+import { pickingRoute } from "./route";
 import type { Actor, TaskKind } from "./types";
 
 @Injectable()

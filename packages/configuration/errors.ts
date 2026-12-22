@@ -1,5 +1,9 @@
 export class Failure extends Error {
-  constructor(public readonly status: number, public readonly code: string, public readonly details?: unknown) {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    public readonly details?: unknown,
+  ) {
     super(code);
   }
 }

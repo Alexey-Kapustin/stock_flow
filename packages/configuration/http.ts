@@ -1,8 +1,9 @@
-import { ApiBody, ApiHeader } from "@nestjs/swagger";
 import { timingSafeEqual } from "node:crypto";
+import { ApiBody, ApiHeader } from "@nestjs/swagger";
 import type { FastifyRequest } from "fastify";
+import { Agent, type RequestInit, fetch as undiciFetch } from "undici/index.js";
 import { z } from "zod";
-import { id, warehouseId, demoWarehouses } from "../contracts";
+import { demoWarehouses, id, warehouseId } from "../contracts";
 import { traceHeaders } from "../observability";
 import { Failure, invalid } from "./errors";
 
@@ -109,6 +110,14 @@ export function serviceUrl(target: Service) {
   const port = ports[target];
   return process.env[`${target.toUpperCase()}_URL`] ?? `http://localhost:${port}`;
 }
+export const httpAgent = new Agent({
+  connections: 64,
+  keepAliveTimeout: 30_000,
+  keepAliveMaxTimeout: 60_000,
+});
+export function httpFetch(input: string | URL, init: RequestInit = {}) {
+  return undiciFetch(input, { ...init, dispatcher: httpAgent });
+}
 export async function internal<T>(
   target: Service,
   path: string,
@@ -116,9 +125,9 @@ export async function internal<T>(
   actor: string,
   command?: { key: string; body: unknown },
 ): Promise<T> {
-  let response: Response;
+  let response: Awaited<ReturnType<typeof httpFetch>>;
   try {
-    response = await fetch(serviceUrl(target) + path, {
+    response = await httpFetch(serviceUrl(target) + path, {
       method: command ? "POST" : "GET",
       headers: {
         ...traceHeaders(),

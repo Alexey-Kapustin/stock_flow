@@ -1,8 +1,8 @@
 import { Controller, Inject, Param, Post, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
+import { auth, Command, internalAuth, key, parse } from "../../../packages/configuration/http";
 import { id, putaway, receipt } from "../../../packages/contracts";
 import { returnedStock } from "../../../packages/contracts/network";
-import { internalAuth, auth, Command, key, parse } from "../../../packages/configuration/http";
 
 import { ReceivingService } from "../services/receiving.service";
 @Controller()

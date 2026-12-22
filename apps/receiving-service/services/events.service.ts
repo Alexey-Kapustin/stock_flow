@@ -1,9 +1,9 @@
 import { Injectable } from "@nestjs/common";
-import type { Event } from "../../../packages/contracts";
 import type { Tx } from "../../../packages/configuration/database";
-import type { EventHandler } from "../../../packages/messaging/events.controller";
-import { transferred, received } from "../repositories/receipts.repository";
+import type { Event } from "../../../packages/contracts";
 import { transferCommand } from "../../../packages/contracts/network";
+import type { EventHandler } from "../../../packages/messaging/events.controller";
+import { received, transferred } from "../repositories/receipts.repository";
 
 @Injectable()
 export class ReceivingEventsService implements EventHandler {

@@ -1,9 +1,10 @@
-import { Controller, Inject, Get, Post, Req, Param, Query } from "@nestjs/common";
+import { Controller, Get, Inject, Param, Post, Query, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { missing } from "../../../packages/configuration/errors";
-import { id } from "../../../packages/contracts";
 import { auth, Command, key, parse } from "../../../packages/configuration/http";
+import { id } from "../../../packages/contracts";
+
 function scope(req: FastifyRequest, requested?: string) {
   const { warehouse } = auth(req);
   if (warehouse && requested && requested !== warehouse) throw missing("WAREHOUSE_NOT_FOUND");

@@ -1,7 +1,7 @@
-import { Controller, Inject, Get, Param, Req } from "@nestjs/common";
+import { Controller, Get, Inject, Param, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
-import { id } from "../../../packages/contracts";
 import { auth, internalAuth, parse } from "../../../packages/configuration/http";
+import { id } from "../../../packages/contracts";
 
 import { WarehousesService } from "../services/warehouses.service";
 @Controller()

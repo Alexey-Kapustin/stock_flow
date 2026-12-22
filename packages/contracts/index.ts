@@ -35,8 +35,7 @@ export const receipt = z
       .max(100),
   })
   .refine(
-    (value) =>
-      new Set(value.items.map((line) => JSON.stringify([line.sku, line.lot]))).size === value.items.length,
+    (value) => new Set(value.items.map((line) => JSON.stringify([line.sku, line.lot]))).size === value.items.length,
     "Duplicate SKU and lot",
   );
 export const putaway = z.strictObject({
@@ -49,17 +48,12 @@ export const order = z
   .strictObject({
     externalOrderId: id,
     warehouseId: id.optional(),
-    destination: z
-      .strictObject({ city: z.string().trim().min(1).max(120), pickupPointId: id.optional() })
-      .optional(),
+    destination: z.strictObject({ city: z.string().trim().min(1).max(120), pickupPointId: id.optional() }).optional(),
     allowSplit: z.boolean().optional(),
     shipBy: timestamp.optional(),
     items: z.array(item).min(1).max(100),
   })
-  .refine(
-    (value) => new Set(value.items.map((line) => line.sku)).size === value.items.length,
-    "Duplicate order SKU",
-  );
+  .refine((value) => new Set(value.items.map((line) => line.sku)).size === value.items.length, "Duplicate order SKU");
 export const scan = z.strictObject({
   scanId: id,
   lineId: id,

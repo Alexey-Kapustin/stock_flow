@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { allocate } from "../../algorithms/allocation";
 import { packBoxes, valid } from "../../algorithms/bin-packing";
-import { step, type StepTransaction } from "../../apps/order-service/services/coordinator";
-import type { Dependencies, Job } from "../../apps/order-service/services/types";
-import { aggregate } from "../../apps/order-service/models/plan";
 import { route } from "../../apps/api-gateway/services/router";
+import { aggregate } from "../../apps/order-service/models/plan";
+import { type StepTransaction, step } from "../../apps/order-service/services/coordinator";
+import type { Dependencies, Job } from "../../apps/order-service/services/types";
 import type { Reservation } from "../../packages/contracts";
 
 const rates = [

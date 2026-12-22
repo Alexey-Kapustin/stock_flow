@@ -1,6 +1,6 @@
-import { Injectable, Inject, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
-import { DATABASE } from "../../../packages/configuration/tokens";
+import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 import type { Db } from "../../../packages/configuration/database";
+import { DATABASE } from "../../../packages/configuration/tokens";
 import { monitor } from "./metrics";
 
 @Injectable()

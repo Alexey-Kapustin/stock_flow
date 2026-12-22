@@ -1,4 +1,4 @@
-import { pickingTaskId, shipmentId, type Reservation } from "../../../packages/contracts";
+import { pickingTaskId, type Reservation, shipmentId } from "../../../packages/contracts";
 
 export type Task = { taskId: string; shipmentId: string; snapshot: Reservation };
 

@@ -6,8 +6,8 @@ import type {
   Reservation,
   ReserveCommand,
 } from "../../../packages/contracts";
-import type { Allocation, Progress } from "../models/plan";
 import type { OrderInput } from "../models/order";
+import type { Allocation, Progress } from "../models/plan";
 
 export type Actor = { merchant: string; actor: string; warehouse?: string };
 export type Row = {

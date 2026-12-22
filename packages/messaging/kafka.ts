@@ -1,6 +1,6 @@
-import { Transport, type KafkaOptions } from "@nestjs/microservices";
 import type { INestApplication } from "@nestjs/common";
-import { logLevel, type Consumer, type Producer } from "kafkajs";
+import { type KafkaOptions, Transport } from "@nestjs/microservices";
+import { type Consumer, logLevel, type Producer } from "kafkajs";
 import { periodic } from "./index";
 import { OutboxService } from "./outbox.service";
 

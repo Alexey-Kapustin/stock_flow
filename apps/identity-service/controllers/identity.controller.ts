@@ -1,7 +1,7 @@
-import { IdentityService } from "../services/identity.service";
-import { Controller, Inject, Get, Req } from "@nestjs/common";
+import { Controller, Get, Inject, Req } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { auth } from "../../../packages/configuration/http";
+import { IdentityService } from "../services/identity.service";
 
 @Controller("v1/me")
 export class IdentityController {

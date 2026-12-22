@@ -1,9 +1,9 @@
 import { Injectable } from "@nestjs/common";
-import type { Event } from "../../../packages/contracts";
 import type { Tx } from "../../../packages/configuration/database";
-import type { EventHandler } from "../../../packages/messaging/events.controller";
-import { reservation } from "../../../packages/contracts";
 import { documentTransaction } from "../../../packages/configuration/documents";
+import type { Event } from "../../../packages/contracts";
+import { reservation } from "../../../packages/contracts";
+import type { EventHandler } from "../../../packages/messaging/events.controller";
 import { recordDispatch } from "./shipping.service";
 
 @Injectable()

@@ -1,10 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { DocumentsRepository } from "../../../packages/configuration/documents";
+import { conflict, missing } from "../../../packages/configuration/errors";
 import { ShipmentClient } from "../../../packages/configuration/shipment";
-import type { Actor, DocumentTransaction } from "../../../packages/contracts/documents";
 import type { Reservation } from "../../../packages/contracts";
+import type { Actor, DocumentTransaction } from "../../../packages/contracts/documents";
 import type { Shipment, Tracking } from "../../../packages/contracts/network";
-import { missing, conflict } from "../../../packages/configuration/errors";
 import { advance, dispatched } from "../models/shipment";
 
 export async function recordDispatch(tx: DocumentTransaction, merchant: string, row: Reservation) {
@@ -24,9 +24,7 @@ export class ShippingService {
   async get(who: Actor, id: string) {
     const row = await this.store.read<Shipment>(who.merchant, id);
     if (!row)
-      return this.api
-        .reservation(who, id)
-        .then((r) => ({ ...r, shipmentId: id, orderId: r.parentId ?? r.orderId }));
+      return this.api.reservation(who, id).then((r) => ({ ...r, shipmentId: id, orderId: r.parentId ?? r.orderId }));
     if (who.warehouse && row.warehouseId !== who.warehouse) throw missing("SHIPMENT_NOT_FOUND");
     return row;
   }

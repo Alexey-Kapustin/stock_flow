@@ -1,12 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { OrdersRepository } from "../repositories/orders.repository";
-import { OrderClient } from "../clients/order.client";
-import { demoWarehouses, orderStatus } from "../../../packages/contracts";
-import { aggregate, itemProgress, shipment } from "../models/plan";
-import type { Actor } from "./types";
-import { fingerprint } from "../../../packages/contracts/fingerprint";
 import { conflict, missing } from "../../../packages/configuration/errors";
+import { demoWarehouses, orderStatus } from "../../../packages/contracts";
+import { fingerprint } from "../../../packages/contracts/fingerprint";
+import { OrderClient } from "../clients/order.client";
 import { accepted, type OrderInput } from "../models/order";
+import { aggregate, itemProgress, shipment } from "../models/plan";
+import { OrdersRepository } from "../repositories/orders.repository";
+import type { Actor } from "./types";
 
 @Injectable()
 export class OrdersService {

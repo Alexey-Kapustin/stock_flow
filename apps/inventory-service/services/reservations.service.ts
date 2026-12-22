@@ -1,12 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { InventoryRepository } from "../repositories/inventory.repository";
-import type { ReserveCommand, FulfillmentAction, ReservationLine } from "../../../packages/contracts";
 import { conflict, missing } from "../../../packages/configuration/errors";
+import type { FulfillmentAction, ReservationLine, ReserveCommand } from "../../../packages/contracts";
 import { ReservationViolation } from "../models/reservation";
-import type { Actor, InventoryTransaction, ReservationRecord, Transition } from "./types";
-import { allocate, allocateLines } from "./stock-selection";
-import { transition, release } from "./transitions";
+import { InventoryRepository } from "../repositories/inventory.repository";
 import { snapshot } from "./snapshot";
+import { allocate, allocateLines } from "./stock-selection";
+import { release, transition } from "./transitions";
+import type { Actor, InventoryTransaction, ReservationRecord, Transition } from "./types";
 
 async function find(tx: InventoryTransaction, merchant: string, order: string, locked = false) {
   const row = await tx.reservation(merchant, order, locked);
@@ -120,9 +120,7 @@ export class ReservationsService {
     const payload = { orderId, action, actor: who.actor };
     return this.store.transaction((tx) =>
       tx.once(who.merchant, action.type, key, payload, () =>
-        action.type === "scan"
-          ? tx.once(who.merchant, "scan-id", action.scanId, payload, () => apply(tx))
-          : apply(tx),
+        action.type === "scan" ? tx.once(who.merchant, "scan-id", action.scanId, payload, () => apply(tx)) : apply(tx),
       ),
     );
   }

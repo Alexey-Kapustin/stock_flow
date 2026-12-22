@@ -1,15 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
+import type { z } from "zod";
+import { conflict, missing } from "../../../packages/configuration/errors";
+import {
+  type putawayCommand,
+  quarantineLocation,
+  type receiptCommand,
+  receivingLocation,
+} from "../../../packages/contracts";
 import { InventoryRepository } from "../repositories/inventory.repository";
 import { checkCapacity, type StorageLimit } from "./capacity";
-import type { z } from "zod";
-import {
-  quarantineLocation,
-  receivingLocation,
-  type receiptCommand,
-  type putawayCommand,
-} from "../../../packages/contracts";
-import { conflict, missing } from "../../../packages/configuration/errors";
-import { point, type Actor } from "./types";
+import { type Actor, point } from "./types";
 
 @Injectable()
 export class StockReceivingService {
@@ -65,13 +65,7 @@ export class StockReceivingService {
           await checkCapacity(tx, scope.warehouse, line, limits);
           if (!(await tx.useReceiptLine(who.merchant, body.receiptId, line)))
             throw conflict("RECEIPT_QUANTITY_EXCEEDED");
-          await tx.move(
-            ctx,
-            "PUTAWAY",
-            line,
-            point(receivingLocation, "RECEIVING"),
-            point(line.location, "AVAILABLE"),
-          );
+          await tx.move(ctx, "PUTAWAY", line, point(receivingLocation, "RECEIVING"), point(line.location, "AVAILABLE"));
         }
         const complete = await tx.receiptComplete(who.merchant, body.receiptId);
         await tx.publish({
@@ -98,13 +92,7 @@ export class StockReceivingService {
         const ctx = { ...dispute, actor, operation: tx.identify("op") };
         const source = point(dispute.location, "DISPUTED");
         if (found)
-          await tx.move(
-            ctx,
-            "RECOUNT",
-            { ...dispute, quantity: found },
-            source,
-            point(dispute.location, "AVAILABLE"),
-          );
+          await tx.move(ctx, "RECOUNT", { ...dispute, quantity: found }, source, point(dispute.location, "AVAILABLE"));
         if (found < dispute.quantity) {
           await tx.move(
             ctx,

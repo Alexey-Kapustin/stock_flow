@@ -1,12 +1,12 @@
 #!/usr/bin/env bun
-import { compete } from "../warehouse-simulator/replan";
 import { parseArgs } from "node:util";
-import { pickingTaskId } from "../../packages/contracts";
 import { database } from "../../packages/configuration/database";
+import { pickingTaskId } from "../../packages/contracts";
 import { replay } from "../../packages/messaging";
 import { ApiError, client, type Tenant } from "../../packages/testing/client";
-import { partialReturn } from "../warehouse-simulator/network";
 import { load, simulate } from "../warehouse-simulator";
+import { partialReturn } from "../warehouse-simulator/network";
+import { compete } from "../warehouse-simulator/replan";
 
 const { values, positionals } = parseArgs({
   args: Bun.argv.slice(2),

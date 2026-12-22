@@ -1,9 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { DATABASE } from "./tokens";
 import { sql } from "kysely";
-import { json, lock, once, type Db, type Tx } from "./database";
-import { publish } from "../messaging";
 import type { Documents, DocumentTransaction } from "../contracts/documents";
+import { publish } from "../messaging";
+import { type Db, json, lock, once, type Tx } from "./database";
+import { DATABASE } from "./tokens";
 
 @Injectable()
 export class DocumentsRepository implements Documents {
@@ -12,9 +12,8 @@ export class DocumentsRepository implements Documents {
     return this.db.transaction().execute((tx) => work(documentTransaction(tx)));
   }
   async read<T>(merchant: string, id: string) {
-    return (
-      await sql<{ body: T }>`select body from documents where merchant=${merchant} and id=${id}`.execute(this.db)
-    ).rows[0]?.body;
+    return (await sql<{ body: T }>`select body from documents where merchant=${merchant} and id=${id}`.execute(this.db))
+      .rows[0]?.body;
   }
 }
 export function documentTransaction(tx: Tx): DocumentTransaction {

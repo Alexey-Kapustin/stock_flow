@@ -1,28 +1,34 @@
+import { httpFetch, serviceUrl } from "../configuration/http";
 import { warehouseId } from "../contracts";
-import { serviceUrl } from "../configuration/http";
 
 export type Service = "warehouse" | "inventory" | "orders" | "fulfillment" | "gateway";
 export type Role = "merchant" | "receiver" | "picker" | "packer" | "supervisor";
 export type Tenant = "M-01" | "M-02";
 export const token = (merchant: Tenant, role: Role) => `stockflow-${merchant.toLowerCase()}-${role}`;
 export class ApiError extends Error {
-  constructor(public readonly status: number, public readonly code: string, public readonly path: string) {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    public readonly path: string,
+  ) {
     super(`${status} ${code} (${path})`);
   }
 }
 export function client(merchant: Tenant = "M-01", warehouse = warehouseId) {
   async function request(target: Service, path: string, role: Role, command?: { key: string; body: unknown }) {
-    const response = await fetch(serviceUrl(target) + path, {
+    const response = await httpFetch(serviceUrl(target) + path, {
       method: command ? "POST" : "GET",
       headers: {
-        authorization: `Bearer ${token(merchant, role)}` + (role !== "merchant" && warehouse !== warehouseId ? `-${warehouse.toLowerCase()}` : ""),
+        authorization:
+          `Bearer ${token(merchant, role)}` +
+          (role !== "merchant" && warehouse !== warehouseId ? `-${warehouse.toLowerCase()}` : ""),
         ...(command ? { "content-type": "application/json", "idempotency-key": command.key } : {}),
       },
       body: command ? JSON.stringify(command.body) : undefined,
       signal: AbortSignal.timeout(35_000),
     });
     if (!response.ok) {
-      const body = await response.json() as { code?: string };
+      const body = (await response.json()) as { code?: string };
       throw new ApiError(response.status, body.code ?? "HTTP_FAILURE", path);
     }
     return response;

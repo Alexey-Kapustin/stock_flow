@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { internal } from "../../../packages/configuration/http";
-import type { Inventory, Directory } from "../services/receiving.service";
+import type { Directory, Inventory } from "../services/receiving.service";
 @Injectable()
 export class InventoryClient implements Inventory {
   returned: Inventory["returned"] = (who, key, body, limits) =>

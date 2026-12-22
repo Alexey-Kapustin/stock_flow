@@ -1,9 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { DATABASE } from "../../../packages/configuration/tokens";
 import { sql } from "kysely";
-import type { StockState } from "../../../packages/contracts";
-import { lock, type Db, type Tx } from "../../../packages/configuration/database";
+import { type Db, lock, type Tx } from "../../../packages/configuration/database";
 import { conflict } from "../../../packages/configuration/errors";
+import { DATABASE } from "../../../packages/configuration/tokens";
+import type { StockState } from "../../../packages/contracts";
 
 import type { MoveContext, Point, Scope } from "../services/types";
 export const stockLock = (tx: Tx, scope: Scope) => lock(tx, "stock", [scope.merchant, scope.warehouse]);

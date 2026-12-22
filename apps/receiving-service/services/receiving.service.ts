@@ -1,12 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { ReceiptsRepository } from "../repositories/receipts.repository";
-import { InventoryClient, DirectoryClient } from "../clients/receiving.client";
-import type { ReturnedStock } from "../../../packages/contracts/network";
 import type { z } from "zod";
-import { type ShippingRate, type putaway } from "../../../packages/contracts";
-import { fingerprint } from "../../../packages/contracts/fingerprint";
 import { conflict, invalid, missing } from "../../../packages/configuration/errors";
+import type { putaway, ShippingRate } from "../../../packages/contracts";
+import { fingerprint } from "../../../packages/contracts/fingerprint";
+import type { ReturnedStock } from "../../../packages/contracts/network";
+import { DirectoryClient, InventoryClient } from "../clients/receiving.client";
 import { discrepancies, type Receipt, type ReceiptRecord } from "../models/receipt";
+import { ReceiptsRepository } from "../repositories/receipts.repository";
 
 type Placement = z.infer<typeof putaway>;
 type Actor = { merchant: string; actor: string; warehouse?: string };
@@ -52,9 +52,7 @@ export class ReceivingService {
   ) {}
   private async limits(merchant: string, warehouse: string, items: { location: string }[]) {
     const locations = new Set(items.map((item) => item.location));
-    const cells = (await this.directory.storage(merchant, warehouse)).filter((cell) =>
-      locations.has(cell.location),
-    );
+    const cells = (await this.directory.storage(merchant, warehouse)).filter((cell) => locations.has(cell.location));
     if (locations.size !== cells.length) throw conflict("INVALID_STORAGE_LOCATION");
     const skus = Object.fromEntries(
       (await this.directory.products(merchant)).map(({ sku, weight, volume }) => [sku, { weight, volume }]),

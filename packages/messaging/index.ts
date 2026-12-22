@@ -1,6 +1,6 @@
 import { sql } from "kysely";
-import { envelope, eventsTopic, type Event } from "../contracts";
-import { identifier, json, type Db, type Tx } from "../configuration/database";
+import { type Db, identifier, json, type Tx } from "../configuration/database";
+import { type Event, envelope, eventsTopic } from "../contracts";
 import { log, traceHeaders } from "../observability";
 
 export function periodic(name: string, interval: number, work: () => Promise<void>) {

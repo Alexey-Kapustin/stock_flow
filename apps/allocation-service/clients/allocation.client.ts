@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { internal } from "../../../packages/configuration/http";
-import type { ShippingRate, Availability } from "../../../packages/contracts";
+import type { Availability, ShippingRate } from "../../../packages/contracts";
 @Injectable()
 export class NetworkClient {
   warehouses(merchant: string) {

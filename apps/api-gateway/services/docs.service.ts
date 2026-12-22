@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { serviceUrl, type Service } from "../../../packages/configuration/http";
+import { httpFetch, type Service, serviceUrl } from "../../../packages/configuration/http";
 
 const services: Service[] = [
   "identity",
@@ -21,7 +21,7 @@ export class DocsService {
   async spec() {
     const documents = await Promise.all(
       services.map(async (service) => {
-        const response = await fetch(serviceUrl(service) + "/docs-json", { signal: AbortSignal.timeout(5000) });
+        const response = await httpFetch(serviceUrl(service) + "/docs-json", { signal: AbortSignal.timeout(5000) });
         return (await response.json()) as { paths: Record<string, unknown> };
       }),
     );

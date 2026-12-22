@@ -3,24 +3,24 @@ import {
   Controller,
   Get,
   Global,
+  type INestApplication,
   Inject,
   Module,
   Optional,
   Res,
-  type INestApplication,
   type Type,
 } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
-import { context, propagation, trace, SpanStatusCode } from "@opentelemetry/api";
+import { context, isSpanContextValid, propagation, SpanStatusCode, trace } from "@opentelemetry/api";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { httpDuration, log, registry, telemetry } from "../observability";
-import { Failure } from "./errors";
-import { database, migrate, type Db } from "./database";
-import { DATABASE, SERVICE_NAME } from "./tokens";
-import { connectKafka } from "../messaging/kafka";
 import { sql } from "kysely";
+import { connectKafka } from "../messaging/kafka";
+import { httpDuration, log, logger, registry, telemetry } from "../observability";
+import { type Db, database, migrate } from "./database";
+import { Failure } from "./errors";
+import { DATABASE, SERVICE_NAME } from "./tokens";
 
 @Controller()
 class OperationsController {
@@ -51,10 +51,7 @@ export async function bootstrap(name: string, appModule: Type, options: Options 
   try {
     if (!process.env.INTERNAL_TOKEN) throw Error("INTERNAL_TOKEN is required");
     if (db && options.migrations) await migrate(db, options.migrations);
-    const providers = [
-      { provide: SERVICE_NAME, useValue: name },
-      ...(db ? [{ provide: DATABASE, useValue: db }] : []),
-    ];
+    const providers = [{ provide: SERVICE_NAME, useValue: name }, ...(db ? [{ provide: DATABASE, useValue: db }] : [])];
     const app = await NestFactory.create<NestFastifyApplication>(
       {
         module: RuntimeModule,
@@ -62,7 +59,7 @@ export async function bootstrap(name: string, appModule: Type, options: Options 
         providers,
         exports: providers,
       },
-      new FastifyAdapter(),
+      new FastifyAdapter({ loggerInstance: logger, disableRequestLogging: true }),
       { logger: false, abortOnError: false },
     );
     const stopKafka = options.kafkaGroup ? connectKafka(app, options.kafkaGroup) : undefined;
@@ -112,18 +109,31 @@ function configure(app: INestApplication) {
   const requests = new WeakMap<FastifyRequest, () => void>();
   fastify.addHook("onRequest", (request: FastifyRequest, reply: FastifyReply, done: () => void) => {
     if (!request.url.startsWith("/v1/") && !request.url.startsWith("/internal/")) return done();
+    const started = performance.now();
     const end = httpDuration.startTimer();
     const parent = propagation.extract(context.active(), request.headers);
     trace
       .getTracer("stockflow")
       .startActiveSpan(`${request.method} ${request.routeOptions.url}`, {}, parent, (active) => {
         requests.set(request, () => {
-          active.setAttribute("http.response.status_code", reply.statusCode);
-          if (reply.statusCode >= 500) active.setStatus({ code: SpanStatusCode.ERROR });
+          const route = request.routeOptions.url ?? "unknown";
+          const status = reply.statusCode;
+          active.setAttribute("http.response.status_code", status);
+          if (status >= 500) active.setStatus({ code: SpanStatusCode.ERROR });
           end({
             method: request.method,
-            route: request.routeOptions.url ?? "unknown",
-            status: String(reply.statusCode),
+            route,
+            status: String(status),
+          });
+          const span = active.spanContext();
+          log(status >= 500 ? "error" : status >= 400 ? "warn" : "info", "request completed", {
+            requestId: request.id,
+            method: request.method,
+            url: request.url,
+            route,
+            status,
+            durationMs: Number((performance.now() - started).toFixed(2)),
+            ...(isSpanContextValid(span) ? { traceId: span.traceId, spanId: span.spanId } : {}),
           });
           active.end();
         });
@@ -150,7 +160,14 @@ function configure(app: INestApplication) {
         error instanceof Failure
           ? { code: error.code, details: error.details }
           : {
-              code: status === 404 ? "NOT_FOUND" : status < 500 ? "INVALID_REQUEST" : "INTERNAL_ERROR",
+              code:
+                status === 404
+                  ? "NOT_FOUND"
+                  : status === 429
+                    ? "RATE_LIMITED"
+                    : status < 500
+                      ? "INVALID_REQUEST"
+                      : "INTERNAL_ERROR",
             },
       );
     },

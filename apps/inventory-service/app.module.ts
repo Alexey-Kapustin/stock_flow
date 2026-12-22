@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { OutboxService } from "../../packages/messaging/outbox.service";
 import { CommandsController } from "./controllers/commands.controller";
 import { InventoryController } from "./controllers/inventory.controller";
 import { InventoryRepository } from "./repositories/inventory.repository";
@@ -8,7 +9,6 @@ import { PlansService } from "./services/plans.service";
 import { StockReceivingService } from "./services/receiving.service";
 import { ReservationsService } from "./services/reservations.service";
 import { JobsWorker } from "./workers/jobs.worker";
-import { OutboxService } from "../../packages/messaging/outbox.service";
 
 @Module({
   controllers: [CommandsController, InventoryController],

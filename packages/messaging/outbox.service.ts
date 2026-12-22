@@ -1,9 +1,9 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 import { Kafka, logLevel, Partitioners } from "kafkajs";
 import { sql } from "kysely";
-import { deadLettersTopic, eventsTopic } from "../contracts";
 import type { Db } from "../configuration/database";
 import { DATABASE, SERVICE_NAME } from "../configuration/tokens";
+import { deadLettersTopic, eventsTopic } from "../contracts";
 import { eventCount, outboxAge, span, stateSize, traceHeaders } from "../observability";
 import { periodic } from "./index";
 

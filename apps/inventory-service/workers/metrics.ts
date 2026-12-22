@@ -1,6 +1,6 @@
+import { sql } from "kysely";
 import type { Db } from "../../../packages/configuration/database";
 import { periodic } from "../../../packages/messaging";
-import { sql } from "kysely";
 import { stateSize } from "../../../packages/observability";
 
 export function monitor(db: Db) {

@@ -1,4 +1,4 @@
-import { shipmentId, type Reservation } from "../../../packages/contracts";
+import { type Reservation, shipmentId } from "../../../packages/contracts";
 import type { Shipment, Tracking } from "../../../packages/contracts/network";
 
 export function dispatched(row: Reservation): Shipment {
