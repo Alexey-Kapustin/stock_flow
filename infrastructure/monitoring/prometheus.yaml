@@ -1,0 +1,6 @@
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: stockflow
+    static_configs:
+      - targets: ["warehouse-service:3000", "inventory-service:3000", "order-service:3000", "picking-service:3000", "identity-service:3000", "catalog-service:3000", "receiving-service:3000", "allocation-service:3000", "packing-service:3000", "shipping-service:3000", "returns-service:3000", "billing-service:3000", "analytics-service:3000", "api-gateway:3000"]

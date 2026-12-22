@@ -1,0 +1,216 @@
+name: stockflow
+x-service: &service
+  build:
+    context: .
+    dockerfile: infrastructure/docker/Dockerfile
+  image: stockflow-local
+  init: true
+  depends_on:
+    postgres: { condition: service_healthy }
+    kafka: { condition: service_healthy }
+    provision: { condition: service_completed_successfully }
+  restart: on-failure
+  healthcheck:
+    test: ["CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:3000/health'); process.exit(r.ok ? 0 : 1)"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+x-env: &env
+  KAFKA_BROKERS: kafka:29092
+  WAREHOUSE_URL: http://warehouse-service:3000
+  INVENTORY_URL: http://inventory-service:3000
+  ORDERS_URL: http://order-service:3000
+  FULFILLMENT_URL: http://picking-service:3000
+  IDENTITY_URL: http://identity-service:3000
+  CATALOG_URL: http://catalog-service:3000
+  RECEIVING_URL: http://receiving-service:3000
+  ALLOCATION_URL: http://allocation-service:3000
+  PACKING_URL: http://packing-service:3000
+  SHIPPING_URL: http://shipping-service:3000
+  RETURNS_URL: http://returns-service:3000
+  BILLING_URL: http://billing-service:3000
+  ANALYTICS_URL: http://analytics-service:3000
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+  INTERNAL_TOKEN: ${INTERNAL_TOKEN:-stockflow-local-internal}
+  DEMO_CREDENTIALS: "true"
+  RESERVATION_TTL_SECONDS: ${RESERVATION_TTL_SECONDS:-900}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    command: ["postgres", "-c", "max_connections=250"]
+    environment:
+      POSTGRES_DB: stockflow
+      POSTGRES_USER: stockflow
+      POSTGRES_PASSWORD: stockflow-local
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U stockflow"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_LISTENERS: INTERNAL://:29092,CONTROLLER://:29093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    volumes:
+      - kafkadata:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:29092", "--list"]
+      interval: 4s
+      timeout: 6s
+      retries: 30
+
+  provision:
+    image: postgres:17-alpine
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment: { PGPASSWORD: stockflow-local }
+    volumes:
+      - ./infrastructure/docker/provision.sql:/provision.sql:ro
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-h", "postgres", "-U", "stockflow", "-d", "stockflow", "-f", "/provision.sql"]
+
+  warehouse-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: warehouse-service
+      DATABASE_URL: postgres://warehouse:warehouse-local@postgres/stockflow
+
+  inventory-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: inventory-service
+      DATABASE_URL: postgres://inventory:inventory-local@postgres/stockflow
+
+  order-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: order-service
+      DATABASE_URL: postgres://orders:orders-local@postgres/stockflow
+
+  picking-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: picking-service
+      DATABASE_URL: postgres://fulfillment:fulfillment-local@postgres/stockflow
+
+  identity-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: identity-service
+
+  catalog-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: catalog-service
+      DATABASE_URL: postgres://catalog:catalog-local@postgres/stockflow
+
+  receiving-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: receiving-service
+      DATABASE_URL: postgres://receiving:receiving-local@postgres/stockflow
+
+  allocation-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: allocation-service
+
+  packing-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: packing-service
+      DATABASE_URL: postgres://packing:packing-local@postgres/stockflow
+
+  shipping-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: shipping-service
+      DATABASE_URL: postgres://shipping:shipping-local@postgres/stockflow
+
+  returns-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: returns-service
+      DATABASE_URL: postgres://returns:returns-local@postgres/stockflow
+
+  billing-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: billing-service
+      DATABASE_URL: postgres://billing:billing-local@postgres/stockflow
+
+  analytics-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: analytics-service
+      DATABASE_URL: postgres://analytics:analytics-local@postgres/stockflow
+
+  api-gateway:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: api-gateway
+
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-3000}:3000"
+      - "127.0.0.1:${WAREHOUSE_PORT:-3001}:3000"
+      - "127.0.0.1:${INVENTORY_PORT:-3002}:3000"
+      - "127.0.0.1:${ORDERS_PORT:-3003}:3000"
+      - "127.0.0.1:${FULFILLMENT_PORT:-3004}:3000"
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.76.0
+    environment: { COLLECTOR_OTLP_ENABLED: "true" }
+    ports: ["127.0.0.1:${JAEGER_PORT:-16686}:16686"]
+
+  prometheus:
+    image: prom/prometheus:v3.10.0
+    volumes:
+      - ./infrastructure/monitoring/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
+
+  grafana:
+    image: grafana/grafana:12.4.0
+    environment: { GF_AUTH_ANONYMOUS_ENABLED: "true" }
+    volumes:
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - type: bind
+        source: ./infrastructure/monitoring/grafana/stockflow.json
+        target: /var/lib/grafana/dashboards/stockflow.json
+        read_only: true
+        bind: { create_host_path: false }
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3005}:3000"]
+
+volumes:
+  pgdata:
+  kafkadata:

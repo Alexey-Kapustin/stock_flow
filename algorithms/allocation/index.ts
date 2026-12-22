@@ -1,0 +1,58 @@
+import type { AllocationRequest, Availability, Proposal, ShippingRate } from "../../packages/contracts";
+
+type Candidate = Proposal & { distance: number; dispatch: number; load: number };
+export type Strategy = "cost" | "distance" | "dispatch" | "shipments" | "load";
+type Warehouse = ShippingRate & { load?: number };
+
+function compare(a: Candidate, b: Candidate, strategy: Strategy) {
+  const score = (plan: Candidate) => (strategy === "shipments" ? plan.parts.length : plan[strategy]);
+  return score(a) - score(b) || a.cost - b.cost || a.parts.length - b.parts.length || a.distance - b.distance;
+}
+
+// Exact for fixed per-shipment rates and independent SKU capacities in a small network.
+export function allocate(
+  order: AllocationRequest,
+  rates: Warehouse[],
+  stock: Availability[],
+  now: number,
+  strategy: Strategy = "cost",
+): Proposal | null {
+  const byTime = order.shipBy ? Date.parse(order.shipBy) : Infinity;
+  const eligible = rates
+    .filter((rate) => now + rate.dispatchMinutes * 60000 <= byTime)
+    .sort((a, b) => a.warehouseId.localeCompare(b.warehouseId));
+  const available = new Map(stock.map((row) => [`${row.warehouseId}/${row.sku}`, row.quantity]));
+  let best: Candidate | undefined;
+  function search(start: number, plan: Candidate, demand: AllocationRequest["items"]) {
+    if (!demand.length) {
+      if (!best || compare(plan, best, strategy) < 0) best = plan;
+      return;
+    }
+    if (order.allowSplit === false && plan.parts.length) return;
+    for (let i = start; i < eligible.length; i++) {
+      const rate = eligible[i];
+      const items = demand.map(({ sku, quantity }) => ({
+        sku,
+        quantity: Math.min(quantity, available.get(`${rate.warehouseId}/${sku}`) ?? 0),
+      }));
+      const used = items.filter((item) => item.quantity);
+      if (!used.length) continue;
+      const rest = demand
+        .map(({ sku, quantity }, j) => ({ sku, quantity: quantity - items[j].quantity }))
+        .filter((item) => item.quantity);
+      search(
+        i + 1,
+        {
+          cost: plan.cost + rate.cost,
+          distance: plan.distance + rate.distanceKm,
+          dispatch: Math.max(plan.dispatch, rate.dispatchMinutes),
+          load: Math.max(plan.load, rate.load ?? 0),
+          parts: [...plan.parts, { warehouseId: rate.warehouseId, items: used }],
+        },
+        rest,
+      );
+    }
+  }
+  search(0, { cost: 0, distance: 0, dispatch: 0, load: 0, parts: [] }, order.items);
+  return best ? { cost: best.cost, parts: best.parts } : null;
+}

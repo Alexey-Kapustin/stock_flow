@@ -1,0 +1,35 @@
+name: StockFlow
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.13
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run typecheck
+      - run: bun test tests/unit
+      - run: docker compose up -d --build --wait
+      - run: bun test tests/e2e
+      - name: Kafka outage and recovery
+        run: |
+          run_id="ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker compose stop kafka
+          trap 'docker compose up -d kafka' EXIT
+          bun tests/chaos/broker-outage.ts before "$run_id"
+          docker compose up -d --wait kafka
+          bun tests/chaos/broker-outage.ts after "$run_id"
+      - name: Kafka redelivery
+        run: docker compose exec -T -e VERIFICATION_DATABASE_URL=postgres://stockflow:stockflow-local@postgres/stockflow inventory-service bun tests/chaos/redelivery.ts
+      - name: Reservation expiry
+        run: |
+          RESERVATION_TTL_SECONDS=4 docker compose up -d --wait inventory-service
+          bun tests/chaos/expiry.ts
+      - if: failure()
+        run: docker compose logs --tail=100

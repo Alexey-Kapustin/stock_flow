@@ -1,0 +1,46 @@
+{
+  "name": "stockflow",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "bun@1.3.13",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "tools/*"
+  ],
+  "bin": {
+    "stockflow": "./tools/cli/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "start": "bun apps/${SERVICE:-inventory-service}/main.ts",
+    "stockflow": "bun tools/cli/index.ts",
+    "test": "bun test tests/unit",
+    "test:e2e": "bun test tests/e2e"
+  },
+  "dependencies": {
+    "@nestjs/common": "11.1.19",
+    "@nestjs/core": "11.1.19",
+    "@nestjs/microservices": "11.1.19",
+    "@nestjs/platform-fastify": "11.1.19",
+    "@nestjs/swagger": "11.2.6",
+    "@opentelemetry/api": "1.9.0",
+    "@opentelemetry/exporter-trace-otlp-http": "0.213.0",
+    "@opentelemetry/sdk-node": "0.213.0",
+    "fastify": "5.8.4",
+    "kafkajs": "2.2.4",
+    "kysely": "0.28.14",
+    "pg": "8.18.0",
+    "prom-client": "15.1.3",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.3.6"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "11.1.19",
+    "@types/bun": "1.3.13",
+    "@types/pg": "8.16.0",
+    "typescript": "6.0.3"
+  }
+}
