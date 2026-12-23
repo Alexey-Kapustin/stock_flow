@@ -1,30 +1,24 @@
 import { type Db, requiredRow } from "@configuration/database";
 import { DATABASE, SERVICE_NAME } from "@configuration/tokens";
-import { deadLettersTopic, type Envelope, eventsTopic } from "@contracts";
-import type { DeadLetter } from "@contracts/events";
-import { periodic } from "@messaging/index";
-import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
-import { eventCount, outboxAge, span, stateSize, traceHeaders } from "@observability";
-import { Kafka, logLevel, Partitioners } from "kafkajs";
+import { deadLettersTopic, eventsTopic } from "@contracts";
+import { publishBatch } from "@messaging/outbox-batch";
+import { Inject, Injectable } from "@nestjs/common";
+import { outboxAge, stateSize } from "@observability";
+import { BackgroundWorker, task } from "@resilience/worker";
+import { Kafka, logLevel, Partitioners, type Producer } from "kafkajs";
 import { sql } from "kysely";
 
-type OutboxRow = {
-  position: string;
-  topic: string;
-  message_key: string;
-  payload: Envelope | DeadLetter;
-  headers: Record<string, string>;
-};
-
 @Injectable()
-export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
+export class OutboxService extends BackgroundWorker {
   topicsReady = false;
-  private stop?: () => Promise<void>;
+  private producer?: Producer;
   constructor(
     @Inject(DATABASE) private readonly db: Db,
     @Inject(SERVICE_NAME) private readonly service: string,
-  ) {}
-  onApplicationBootstrap() {
+  ) {
+    super();
+  }
+  protected tasks() {
     const { db, service } = this;
     const kafka = new Kafka({
       clientId: service,
@@ -35,8 +29,9 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
       logLevel: logLevel.WARN,
     });
     const producer = kafka.producer({ createPartitioner: Partitioners.DefaultPartitioner });
+    this.producer = producer;
     let connected = false;
-    const sendPending = async () => {
+    const publisher = task("outbox tick", 150, async () => {
       if (!this.topicsReady) {
         const admin = kafka.admin();
         try {
@@ -57,63 +52,25 @@ export class OutboxService implements OnApplicationBootstrap, OnModuleDestroy {
         await producer.connect();
         connected = true;
       }
-      return db.transaction().execute(async (tx) => {
-        if (
-          !requiredRow(
-            await sql<{
-              locked: boolean;
-            }>`select pg_try_advisory_xact_lock(hashtext(current_schema()), 109) as locked`.execute(tx),
-          ).locked
-        ) {
-          return false;
-        }
-        const {
-          rows: [row],
-        } = await sql<OutboxRow>`
-        select position, topic, message_key, payload, headers from outbox
-        where published_at is null order by position limit 1
-      `.execute(tx);
-        if (!row) return false;
-        await span(
-          "kafka.publish",
-          async () => {
-            await producer.send({
-              topic: row.topic,
-              acks: -1,
-              messages: [{ key: row.message_key, value: JSON.stringify(row.payload), headers: traceHeaders() }],
-            });
-          },
-          row.headers,
-        );
-        await sql`update outbox set published_at = clock_timestamp() where position = ${row.position}`.execute(tx);
-        eventCount.inc({ operation: "publish", outcome: "success" });
-        return true;
-      });
-    };
-
-    const publisher = periodic("outbox tick failed", 150, async () => {
-      for (let i = 0; i < 50; i++) {
-        if (!(await sendPending())) return;
-      }
+      await publishBatch(db, producer);
     });
-    const metrics = periodic("outbox metrics failed", 2000, async () => {
+    const metrics = task("outbox metrics", 2000, async () => {
       const row = requiredRow(
-        await sql<{ count: string; oldest: number; dlq: string }>`
+        await sql<{ count: string; oldest: number; dlq: string; deferred: string }>`
       select count(*) as count, coalesce(extract(epoch from (clock_timestamp() - min(created_at))), 0)::float8 as oldest,
-        (select count(*) from dead_letters where replayed_at is null) as dlq
+        (select count(*) from deferred_events) as deferred,(select count(*) from dead_letters where replayed_at is null) as dlq
       from outbox where published_at is null
     `.execute(db),
       );
       stateSize.set({ state: "outbox_pending" }, Number(row.count));
       stateSize.set({ state: "dead_letters" }, Number(row.dlq));
+      stateSize.set({ state: "deferred_events" }, Number(row.deferred));
       outboxAge.set(row.oldest);
     });
-    this.stop = async () => {
-      await Promise.all([publisher(), metrics()]);
-      await producer.disconnect();
-    };
+    return [publisher, metrics];
   }
-  async onModuleDestroy() {
-    await this.stop?.();
+  override async onModuleDestroy() {
+    await super.onModuleDestroy();
+    await this.producer?.disconnect();
   }
 }

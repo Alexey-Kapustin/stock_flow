@@ -1,6 +1,6 @@
 import { LedgerClient } from "@billing/clients/billing.client";
 import type { InvoiceLine } from "@billing/models/tariff";
-import { reconcile } from "@billing/models/tariff";
+import { charge, reconcile } from "@billing/models/tariff";
 import { InvoicesRepository } from "@billing/repositories/invoices.repository";
 import { conflict, missing } from "@configuration/errors";
 import { Inject, Injectable } from "@nestjs/common";
@@ -24,6 +24,19 @@ export class InvoicesService {
     @Inject(InvoicesRepository) private readonly store: InvoicesRepository,
     @Inject(LedgerClient) private readonly ledger: LedgerClient,
   ) {}
+  async repair(merchant: string, id: string) {
+    const operations = await this.ledger.operations(merchant, id);
+    const closed = await this.store.closed(merchant, id);
+    if (closed) return reconcile(closed.lines, operations);
+    const existing = await this.store.lines(merchant, id);
+    if (reconcile(existing, operations)) return true;
+    const missingLines = operations
+      .filter((op) => !existing.some((line) => line.operationId === op.operationId))
+      .map(charge)
+      .filter((line) => !!line);
+    await this.store.repair(merchant, id, missingLines);
+    return reconcile(await this.store.lines(merchant, id), operations);
+  }
   async get(merchant: string, id: string): Promise<Invoice> {
     const snapshot = await this.store.closed(merchant, id);
     if (snapshot) return snapshot;

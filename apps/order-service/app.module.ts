@@ -9,12 +9,14 @@ import { OrdersRepository } from "@order/repositories/orders.repository";
 import { OrderEventsService } from "@order/services/events.service";
 import { OrdersService } from "@order/services/orders.service";
 import { JobsWorker } from "@order/workers/jobs.worker";
+import { OperationJobs } from "@resilience/jobs";
 
 @Module({
   controllers: [OrdersController, InternalOrdersController, EventsController],
   providers: [
     OrderClient,
     OrdersRepository,
+    OperationJobs,
     { provide: EventHandler, useClass: OrderEventsService },
     OrdersService,
     JobsWorker,

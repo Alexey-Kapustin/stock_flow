@@ -61,9 +61,15 @@ curl -X POST http://127.0.0.1:3000/v1/orders \
 
 Пример пути запроса в [Order](apps/order-service) можно проследить от [OrdersController](apps/order-service/controllers/orders.controller.ts) через [OrdersService](apps/order-service/services/orders.service.ts) до [OrdersRepository](apps/order-service/repositories/orders.repository.ts). Контроллеры проверяют входные данные и права, сервисы выполняют операции, репозитории обращаются к PostgreSQL. В `clients/` находятся HTTP-клиенты соседних сервисов, в `workers/` фоновые задачи. Правила предметной области вынесены в `models/`, общие алгоритмы в `algorithms/`.
 
-События Kafka принимает [EventsController](packages/messaging/events.controller.ts) через `@EventPattern` из `@nestjs/microservices`. [InboxService](packages/messaging/inbox.service.ts) проверяет событие и вызывает обработчик конкретного приложения в той же транзакции, где фиксирует идентификатор события. [OutboxService](packages/messaging/outbox.service.ts) публикует накопленные сообщения через KafkaJS и отмечает их отправленными после подтверждения брокера. Синхронные запросы остаются на HTTP.
+События Kafka принимает [EventsController](packages/messaging/events.controller.ts) через `@EventPattern` из `@nestjs/microservices`. [InboxService](packages/messaging/inbox.service.ts) проверяет событие и вызывает обработчик конкретного приложения в той же транзакции, где фиксирует идентификатор события. [OutboxService](packages/messaging/outbox.service.ts) публикует через KafkaJS пакеты до 50 событий и отмечает их отправленными после подтверждения брокера. При повторной доставке сохраняется исходный `eventId`. Синхронные запросы остаются на HTTP.
 
 Подробнее о [границах сервисов и распределении заказов](docs/adr/001-service-boundaries.md).
+
+## Восстановление операций
+
+Приёмка, размещение, перемещения, упаковка, возвраты и отмена заказа сохраняют команду в PostgreSQL перед вызовом, который меняет остатки. Если сервис перезапустился или ответ потерян, [фоновый обработчик](packages/resilience/jobs.ts) продолжит работу с тем же ключом. После ошибки сети или HTTP 503 повторяйте исходную команду с прежними телом и `Idempotency-Key`. Для уже выполняющейся операции возможен ответ `503 OPERATION_PENDING` с `Retry-After`. Новый ключ может означать новую операцию.
+
+[Политика HTTP](packages/resilience/policy.ts) ограничивает параллелизм отдельно для каждой зависимости и передаёт оставшийся бюджет времени. [Сверка заказов](apps/order-service/workers/reconciliation.ts) восстанавливает пропущенные изменения резерва, задания Picking и недостающие начисления открытых счетов. Inventory сверяет журнал с остатками и исключает спорные партии из новых резервов. [Порядок разбора ошибок и проверки восстановления](docs/runbooks/recovery.md).
 
 ## Проверки
 

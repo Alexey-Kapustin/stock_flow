@@ -1,11 +1,11 @@
 import type { Db } from "@configuration/database";
 import { type OrderStatus, orderStatuses } from "@contracts";
-import { periodic } from "@messaging";
 import { updateStateSizes } from "@observability";
+import { task } from "@resilience/worker";
 import { sql } from "kysely";
 
 export function monitor(db: Db) {
-  return periodic("orders metrics failed", 2000, async () => {
+  return task("orders metrics", 2000, async () => {
     const { rows } = await sql<{
       state: OrderStatus;
       count: string;

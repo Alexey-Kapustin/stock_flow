@@ -16,6 +16,7 @@
       "@algorithms/*": ["./algorithms/*"],
       "@contracts": ["./packages/contracts/index.ts"],
       "@contracts/*": ["./packages/contracts/*"],
+      "@resilience/*": ["./packages/resilience/*"],
       "@configuration/*": ["./packages/configuration/*"],
       "@messaging": ["./packages/messaging/index.ts"],
       "@messaging/*": ["./packages/messaging/*"],

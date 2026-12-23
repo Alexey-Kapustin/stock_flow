@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { pickingTaskId, type Reservation, warehouseId } from "@contracts";
-import type { Balance } from "@simulator";
+import type { Movement } from "@simulator";
 import { client, until } from "@testing/client";
 
 const [mode, runId] = Bun.argv.slice(2);
@@ -8,7 +8,6 @@ if (!mode || !runId || !["before", "after"].includes(mode)) throw Error("Use bef
 const api = client("M-02");
 const sku = "MS-01";
 const file = Bun.file(`/tmp/stockflow-outage-${runId}.json`);
-const stock = () => api.get<Balance[]>("inventory", `/v1/inventory?warehouseId=${warehouseId}&sku=${sku}`);
 const status = (orderId: string) => api.get<{ status: string }>("orders", `/v1/orders/${orderId}`);
 
 if (mode === "before") {
@@ -26,10 +25,16 @@ if (mode === "before") {
     externalOrderId: runId,
     items: [{ sku, quantity: 1 }],
   });
-  await until(
-    async () => (await stock()).some((row) => row.lot === runId && row.state === "RESERVED") || undefined,
-    "committed reservation",
-  );
+  await until(async () => {
+    const journal = await api.get<Movement[]>("inventory", "/v1/movements?orderId=" + orderId);
+    const reservations = journal.filter((row) => row.kind === "RESERVE");
+    if (!reservations.length) return;
+    assert.equal(
+      reservations.reduce((sum, row) => sum + row.quantity, 0),
+      1,
+    );
+    return true;
+  }, "committed reservation");
   assert.equal((await status(orderId)).status, "PENDING");
   await Bun.write(file, JSON.stringify({ orderId }));
   console.log(`Inventory reserved ${orderId} while Kafka was stopped`);

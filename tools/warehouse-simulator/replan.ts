@@ -11,7 +11,7 @@ export async function compete(seed: number, directory = "runs") {
   const api = client();
   const prefix = "replan-" + seed;
   await mkdir(directory, { recursive: true });
-  // Both orders initially prefer Kaluga + Moscow. Only one can take the Moscow unit.
+
   for (const [warehouseId, sku, quantity] of [
     ["WH-KLG-01", "DEMO-A", 2],
     ["WH-MSK-01", "DEMO-B", 1],

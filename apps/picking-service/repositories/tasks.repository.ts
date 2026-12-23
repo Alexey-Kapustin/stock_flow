@@ -1,9 +1,12 @@
 import { type Db, json, lock, once, type Tx } from "@configuration/database";
 import { DATABASE } from "@configuration/tokens";
+import type { Reservation } from "@contracts";
 import type { Sync } from "@contracts/network";
 import { publish } from "@messaging";
+import { snapshotEvent } from "@messaging/reservation";
 import { Inject, Injectable } from "@nestjs/common";
 import type { Task } from "@picking/models/task";
+import { projectTask } from "@picking/services/projection";
 import type { Actor, Projection, ScanConflict, TaskKind, Tasks } from "@picking/services/types";
 import { sql } from "kysely";
 
@@ -12,6 +15,15 @@ const taskColumns = sql`task_id as "taskId", shipment_id as "shipmentId", snapsh
 export class TasksRepository implements Tasks {
   constructor(@Inject(DATABASE) private readonly db: Db) {}
 
+  repair(merchant: string, snapshot: Reservation) {
+    return this.db
+      .transaction()
+      .execute((tx) =>
+        projectTask(taskProjection(tx), snapshotEvent(merchant, snapshot), async (_, previous) =>
+          snapshot.version > previous ? snapshot : undefined,
+        ),
+      );
+  }
   async find(merchant: string, kind: TaskKind, value: string) {
     const column = kind === "task" ? sql`task_id` : sql`shipment_id`;
     return (

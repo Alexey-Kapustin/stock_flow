@@ -19,6 +19,19 @@ export class PickingService {
     if (!row || (who.warehouse && who.warehouse !== row.snapshot.warehouseId)) throw missing("TASK_NOT_FOUND");
     return row;
   }
+  async repair(who: Actor, id: string) {
+    const snapshot = await this.client.lookup(who, id);
+    if (snapshot.orderId !== id) throw conflict("RESERVATION_MISMATCH");
+    const current = await this.client.check(who, snapshot.parentId ?? id);
+    if (snapshot.planId && snapshot.planId !== current.planId) throw conflict("PLAN_NOT_ACTIVE");
+    if (
+      snapshot.state === "ACTIVE" &&
+      !["RESERVED", "FULFILLING", "PARTIALLY_SHIPPED", "EXCEPTION"].includes(current.status)
+    )
+      return false;
+    await this.tasks.repair(who.merchant, snapshot);
+    return true;
+  }
   async act(who: Actor, kind: TaskKind, value: string, action: FulfillmentAction, key: string) {
     const task = await this.find(who, kind, value);
     const { orderId, parentId, planId } = task.snapshot;

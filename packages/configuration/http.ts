@@ -5,6 +5,7 @@ import type { JsonObject } from "@contracts/json";
 import { ApiBody, ApiHeader } from "@nestjs/swagger";
 import type { SchemaObject } from "@nestjs/swagger/dist/interfaces/open-api-spec.interface";
 import { traceHeaders } from "@observability";
+import { guarded, retryAfter } from "@resilience/policy";
 import type { FastifyRequest } from "fastify";
 import { Agent, type RequestInit, fetch as undiciFetch } from "undici/index.js";
 import { z } from "zod";
@@ -127,34 +128,39 @@ export async function internal<T>(
   actor: string,
   command?: { key: string; body: JsonObject },
 ): Promise<T> {
-  let response: Awaited<ReturnType<typeof httpFetch>>;
-  try {
-    response = await httpFetch(serviceUrl(target) + path, {
+  return guarded(target, 3500, async (signal, end) => {
+    const response = await httpFetch(serviceUrl(target) + path, {
       method: command ? "POST" : "GET",
       headers: {
         ...traceHeaders(),
+        "x-stockflow-deadline": end,
         "x-stockflow-internal": process.env.INTERNAL_TOKEN ?? "",
         "x-stockflow-merchant": merchant,
         "x-stockflow-actor": actor,
         ...(command ? { "content-type": "application/json", "idempotency-key": command.key } : {}),
       },
       body: command ? JSON.stringify(command.body) : undefined,
-      signal: AbortSignal.timeout(3500),
+      signal,
     });
-  } catch {
-    throw new Failure(503, "DEPENDENCY_UNAVAILABLE");
-  }
-  return readInternalResponse(schema, response);
+    return readInternalResponse(schema, response);
+  });
 }
 
 export async function readInternalResponse<T>(
   schema: z.ZodType<T>,
-  response: Pick<Awaited<ReturnType<typeof httpFetch>>, "json" | "ok" | "status">,
+  response: Pick<Awaited<ReturnType<typeof httpFetch>>, "json" | "ok" | "status"> & {
+    headers: { get(key: string): string | null };
+  },
 ): Promise<T> {
   const body = await response.json().catch(() => undefined);
   if (!response.ok) {
     const failure = dependencyError.safeParse(body);
-    throw new Failure(response.status, failure.data?.code ?? "DEPENDENCY_ERROR");
+    throw new Failure(
+      response.status,
+      failure.data?.code ?? "DEPENDENCY_ERROR",
+      undefined,
+      retryAfter(response.headers.get("retry-after")),
+    );
   }
   const result = schema.safeParse(body);
   if (!result.success) throw new Failure(502, "INVALID_DEPENDENCY_RESPONSE");

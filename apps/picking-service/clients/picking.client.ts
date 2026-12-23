@@ -10,6 +10,9 @@ export class PickingClient {
       key,
       body: action,
     });
+  lookup(who: Actor, id: string) {
+    return internal(reservation, "inventory", "/internal/reservations/" + id, who.merchant, who.actor);
+  }
   check(who: Actor, id: string) {
     return internal(orderSummary, "orders", `/internal/orders/${id}`, who.merchant, who.actor);
   }

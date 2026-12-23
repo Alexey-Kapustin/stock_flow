@@ -1,16 +1,15 @@
 import type { Db } from "@configuration/database";
 import { DATABASE } from "@configuration/tokens";
-import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { monitor } from "@picking/workers/metrics";
+import { BackgroundWorker } from "@resilience/worker";
 
 @Injectable()
-export class JobsWorker implements OnApplicationBootstrap, OnModuleDestroy {
-  private stops: Array<() => Promise<void>> = [];
-  constructor(@Inject(DATABASE) private readonly db: Db) {}
-  onApplicationBootstrap() {
-    this.stops = [monitor(this.db)];
+export class JobsWorker extends BackgroundWorker {
+  constructor(@Inject(DATABASE) private readonly db: Db) {
+    super();
   }
-  async onModuleDestroy() {
-    await Promise.all(this.stops.map((stop) => stop()));
+  protected tasks() {
+    return [monitor(this.db)];
   }
 }

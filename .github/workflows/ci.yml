@@ -28,6 +28,18 @@ jobs:
           bun tests/chaos/broker-outage.ts after "$run_id"
       - name: Kafka redelivery
         run: docker compose exec -T -e VERIFICATION_DATABASE_URL=postgres://stockflow:stockflow-local@postgres/stockflow inventory-service bun tests/chaos/redelivery.ts
+      - name: Durable operations and reconciliation
+        run: docker compose exec -T -e VERIFICATION_DATABASE_URL=postgres://stockflow:stockflow-local@postgres/stockflow inventory-service bun tests/chaos/recovery.ts
+      - name: Inventory outage and Warehouse restart
+        run: |
+          run_id="transfer-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          bun tests/chaos/operation-outage.ts setup "$run_id"
+          trap 'docker compose up -d inventory-service' EXIT
+          docker compose stop inventory-service
+          bun tests/chaos/operation-outage.ts interrupt "$run_id"
+          docker compose restart warehouse-service
+          docker compose up -d --wait inventory-service
+          bun tests/chaos/operation-outage.ts verify "$run_id"
       - name: Reservation expiry
         run: |
           RESERVATION_TTL_SECONDS=4 docker compose up -d --wait inventory-service

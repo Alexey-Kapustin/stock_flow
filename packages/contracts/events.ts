@@ -59,7 +59,6 @@ export type NewEvent = Omit<Envelope, "type" | "data" | "eventId" | "occurredAt"
 export type Event = NewEvent & { eventId: string; occurredAt: string };
 export type DeadLetter = { id: string; service: string; raw: string; error: string };
 
-// Consumers acknowledge newer event types without passing unrecognised data to a handler.
 const supported = new Set<string>(message.options.flatMap((option) => [...option.shape.type.values]));
 export function decodeEvent(input: Envelope): Event | undefined {
   if (!supported.has(input.type)) return;

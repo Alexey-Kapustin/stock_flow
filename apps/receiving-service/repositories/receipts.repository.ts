@@ -4,7 +4,7 @@ import { fingerprint } from "@contracts/fingerprint";
 import type { TransferCommand } from "@contracts/network";
 import { Inject, Injectable } from "@nestjs/common";
 import type { ReceiptRecord } from "@receiving/models/receipt";
-import type { Receipts, ReceivingTransaction } from "@receiving/services/receiving.service";
+import type { ReceivingTransaction } from "@receiving/services/receiving.service";
 import { sql } from "kysely";
 
 export async function transferred(tx: Tx, merchant: string, id: string, transfer: TransferCommand) {
@@ -19,7 +19,7 @@ export async function received(db: Db | Tx, merchant: string, id: string) {
     db,
   );
 }
-function receiving(tx: Tx): ReceivingTransaction {
+export function receiving(tx: Tx): ReceivingTransaction {
   return {
     once: (merchant, kind, key, payload, run) => once(tx, merchant, kind, key, payload, run),
     async document(merchant, receipt) {
@@ -50,13 +50,14 @@ function receiving(tx: Tx): ReceivingTransaction {
 }
 
 @Injectable()
-export class ReceiptsRepository implements Receipts {
+export class ReceiptsRepository {
   constructor(@Inject(DATABASE) private readonly db: Db) {}
 
-  transaction<T>(work: (tx: ReceivingTransaction) => Promise<T>) {
-    return this.db.transaction().execute((tx) => work(receiving(tx)));
-  }
-  received(merchant: string, id: string) {
-    return received(this.db, merchant, id);
+  async warehouse(merchant: string, id: string) {
+    return (
+      await sql<{ warehouse: string }>`select warehouse from receipts where merchant=${merchant} and id=${id}`.execute(
+        this.db,
+      )
+    ).rows[0]?.warehouse;
   }
 }

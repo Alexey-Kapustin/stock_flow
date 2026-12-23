@@ -8,12 +8,14 @@ import { ReceiptsController } from "@receiving/controllers/receipts.controller";
 import { ReceiptsRepository } from "@receiving/repositories/receipts.repository";
 import { ReceivingEventsService } from "@receiving/services/events.service";
 import { ReceivingService } from "@receiving/services/receiving.service";
+import { OperationJobs } from "@resilience/jobs";
 
 @Module({
   controllers: [ReceiptsController, EventsController],
   providers: [
     InventoryClient,
     DirectoryClient,
+    OperationJobs,
     ReceiptsRepository,
     { provide: EventHandler, useClass: ReceivingEventsService },
     ReceivingService,

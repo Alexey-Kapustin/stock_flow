@@ -29,7 +29,6 @@ export function valid(items: Placement[]) {
   );
 }
 
-// Conservative shelf packing. Keep products upright and start a new carton when a shelf fills.
 export function packBoxes(products: Product[]) {
   const boxes: Placement[][] = [];
   const volume = (p: Product) => p.width * p.depth * p.height;

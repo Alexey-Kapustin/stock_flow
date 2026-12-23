@@ -6,10 +6,16 @@ export async function allocate(tx: InventoryTransaction, scope: Scope, items: It
     scope,
     items.map((line) => line.sku),
   );
+  const bySku = new Map<string, typeof candidates>();
+  for (const row of candidates) {
+    const group = bySku.get(row.sku);
+    if (group) group.push(row);
+    else bySku.set(row.sku, [row]);
+  }
   const picked: ReservationLine[] = [];
   for (const item of items) {
     let needed = item.quantity;
-    for (const row of candidates.filter((candidate) => candidate.sku === item.sku)) {
+    for (const row of bySku.get(item.sku) ?? []) {
       if (!needed) break;
       const quantity = Math.min(row.quantity, needed);
       picked.push({ ...row, lineId: tx.identify("line"), quantity, picked: 0, disputed: 0 });

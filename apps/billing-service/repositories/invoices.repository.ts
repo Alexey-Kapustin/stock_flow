@@ -14,6 +14,16 @@ export async function accrue(tx: Tx, merchant: string, id: string, source: strin
 export class InvoicesRepository implements Store {
   constructor(@Inject(DATABASE) private readonly db: Db) {}
 
+  repair(merchant: string, id: string, lines: Charge[]) {
+    return this.db.transaction().execute(async (tx) => {
+      if (
+        (await sql`select invoice from closed_invoices where merchant=${merchant} and invoice=${id}`.execute(tx)).rows
+          .length
+      )
+        return;
+      for (const line of lines) await accrue(tx, merchant, id, "ledger:" + line.operationId, line);
+    });
+  }
   async lines(merchant: string, id: string) {
     return (
       await sql<InvoiceLine>`select operation as "operationId",kind,quantity,rate,tariff,amount::float8 as amount,source

@@ -2,11 +2,11 @@ import type { FulfillmentAction, Reservation, ReservationLine, ReservationState 
 
 export class ReservationViolation extends Error {}
 
-export function requireState(reservation: Reservation, ...allowed: ReservationState[]) {
+export function requireState(reservation: Pick<Reservation, "state">, ...allowed: ReservationState[]) {
   if (!allowed.includes(reservation.state)) throw new ReservationViolation("INVALID_RESERVATION_STATE");
 }
 
-export function requireWorker(reservation: Reservation, actor: string) {
+export function requireWorker(reservation: Pick<Reservation, "worker">, actor: string) {
   if (reservation.worker !== actor) throw new ReservationViolation("TASK_ASSIGNED_TO_ANOTHER_WORKER");
 }
 
@@ -27,12 +27,11 @@ export function shortageLine(items: ReservationLine[], lineId: string, quantity:
 }
 
 export function missingDemand(demand: { sku: string; quantity: number }[], lines: ReservationLine[]) {
+  const covered = new Map<string, number>();
+  for (const line of lines) {
+    covered.set(line.sku, (covered.get(line.sku) ?? 0) + line.quantity - line.disputed);
+  }
   return demand
-    .map(({ sku, quantity }) => ({
-      sku,
-      quantity:
-        quantity -
-        lines.filter((line) => line.sku === sku).reduce((sum, line) => sum + line.quantity - line.disputed, 0),
-    }))
-    .filter((line) => line.quantity > 0);
+    .map(({ sku, quantity }) => ({ sku, quantity: quantity - (covered.get(sku) ?? 0) }))
+    .filter((item) => item.quantity > 0);
 }

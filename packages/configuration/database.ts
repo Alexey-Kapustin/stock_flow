@@ -37,6 +37,7 @@ export async function migrate(db: Db, directory: string) {
     const shared = join(import.meta.dir, "../messaging/000-shared.sql");
     const files = [
       shared,
+      join(import.meta.dir, "../resilience/001-recovery.sql"),
       ...(await readdir(directory))
         .filter((name) => name.endsWith(".sql"))
         .sort()

@@ -9,7 +9,6 @@ function compare(a: Candidate, b: Candidate, strategy: Strategy) {
   return score(a) - score(b) || a.cost - b.cost || a.parts.length - b.parts.length || a.distance - b.distance;
 }
 
-// Exact for fixed per-shipment rates and independent SKU capacities in a small network.
 export function allocate(
   order: AllocationRequest,
   rates: Warehouse[],

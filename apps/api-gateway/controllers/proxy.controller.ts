@@ -10,6 +10,6 @@ export class ProxyController {
   @All([":resource", ":resource/:id", ":resource/:id/:action", ":resource/:id/:action/:verb"])
   async forward(@Req() req: FastifyRequest, @Res() reply: FastifyReply) {
     const response = await this.service.forward(req);
-    return reply.code(response.status).send(await response.json());
+    return reply.code(response.status).send(response.body);
   }
 }

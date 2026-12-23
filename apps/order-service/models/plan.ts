@@ -26,9 +26,22 @@ export function shipment(part: Part, reservation: Reservation): Shipment {
   };
 }
 
+export function planShipments(parts: Part[], reservations: Reservation[]): Shipment[] {
+  const byPart = new Map(reservations.map((reservation) => [reservation.orderId, reservation]));
+  return parts.map((part) => {
+    const reservation = byPart.get(part.partId);
+    if (!reservation) throw Error(`Missing reservation for part ${part.partId}`);
+    return shipment(part, reservation);
+  });
+}
+
+function isShipped(status: Shipment["status"]) {
+  return status === "SHIPPED" || status === "IN_TRANSIT" || status === "DELIVERED";
+}
+
 export function aggregate(states: Shipment["status"][]) {
   if (states.every((s) => s === "DELIVERED")) return "DELIVERED";
-  const shipped = states.filter((s) => ["SHIPPED", "IN_TRANSIT", "DELIVERED"].includes(s)).length;
+  const shipped = states.filter(isShipped).length;
   if (shipped) return shipped === states.length ? "SHIPPED" : "PARTIALLY_SHIPPED";
   if (states.every((s) => ["CANCELLED", "EXPIRED"].includes(s))) return "CANCELLED";
   if (states.some((s) => s === "CANCELLING" || s === "CANCELLED")) return "CANCELLING";
@@ -37,11 +50,16 @@ export function aggregate(states: Shipment["status"][]) {
 }
 
 export function itemProgress(items: Demand[], shipments: Shipment[]) {
-  return items.map((item) => {
-    const count = (statuses: string[]) =>
-      shipments
-        .filter((part) => statuses.includes(part.status))
-        .reduce((sum, part) => sum + (part.items.find((line) => line.sku === item.sku)?.quantity ?? 0), 0);
-    return { ...item, shipped: count(["SHIPPED", "IN_TRANSIT", "DELIVERED"]), delivered: count(["DELIVERED"]) };
-  });
+  const progress = items.map((item) => ({ ...item, shipped: 0, delivered: 0 }));
+  const bySku = new Map(progress.map((item) => [item.sku, item]));
+  for (const { status, items: lines } of shipments) {
+    if (!isShipped(status)) continue;
+    for (const { sku, quantity } of lines) {
+      const item = bySku.get(sku);
+      if (!item) continue;
+      item.shipped += quantity;
+      if (status === "DELIVERED") item.delivered += quantity;
+    }
+  }
+  return progress;
 }

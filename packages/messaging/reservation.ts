@@ -21,3 +21,17 @@ export async function reservationUpdate(event: Event, previous: number): Promise
   if (current.version < event.aggregateVersion) throw Error("Reservation snapshot is behind the event");
   return current;
 }
+
+export function snapshotEvent(merchantId: string, data: Reservation): Event {
+  return {
+    merchantId,
+    aggregateId: data.reservationId,
+    aggregateVersion: data.version,
+    eventId: "audit-" + data.reservationId + "-" + data.version,
+    causationId: data.reservationId,
+    correlationId: data.parentId ?? data.orderId,
+    occurredAt: new Date().toISOString(),
+    type: "inventory.reservation.created.v1",
+    data,
+  };
+}

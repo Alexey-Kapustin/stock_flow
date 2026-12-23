@@ -5,6 +5,7 @@ export class Failure extends Error {
     public readonly status: number,
     public readonly code: string,
     public readonly details?: ValidationIssue[],
+    public readonly retryAfterMs = 0,
   ) {
     super(code);
   }

@@ -4,9 +4,14 @@ import { allocate } from "@algorithms/allocation";
 import { packBoxes, valid } from "@algorithms/bin-packing";
 import { route } from "@api-gateway/services/router";
 import type { Reservation } from "@contracts";
-import { aggregate } from "@order/models/plan";
-import { type StepTransaction, step } from "@order/services/coordinator";
+import { aggregate, itemProgress, planShipments } from "@order/models/plan";
+import { prepareStep, type StepTransaction } from "@order/services/reservation-step";
 import type { Dependencies, Job } from "@order/services/types";
+
+async function step(tx: StepTransaction, api: Dependencies, job: Job) {
+  const apply = await prepareStep(api, job);
+  await apply(tx);
+}
 
 function activeReservation(orderId: string): Reservation {
   return {
@@ -190,4 +195,27 @@ test("the last failed plan is released before manual review", async () => {
     job,
   );
   expect(calls).toEqual(["rollback", "RELEASED", "MANUAL_REVIEW", "order.rejected.v1", "finished"]);
+});
+
+test("shipments follow the plan even when reservations arrive out of order", () => {
+  const parts = ["first", "second"].map((partId) => ({ partId, warehouseId: "TUL", items }));
+  const reservations = ["second", "first"].map(activeReservation);
+  const shipments = planShipments(parts, reservations);
+  expect(shipments.map((s) => s.reservationId)).toEqual(["RSV-first", "RSV-second"]);
+  expect(() => planShipments(parts, reservations.slice(1))).toThrow("Missing reservation for part second");
+});
+
+test("item progress counts shipments by SKU and includes delivered units in shipped totals", () => {
+  const lines = [
+    { sku: "B", quantity: 2 },
+    { sku: "A", quantity: 5 },
+  ];
+  const statuses = ["SHIPPED", "IN_TRANSIT", "DELIVERED", "PLANNED", "CANCELLED"] as const;
+  const parts = statuses.map((partId) => ({ partId, warehouseId: "TUL", items: [{ sku: "A", quantity: 1 }] }));
+  const shipments = planShipments(parts, statuses.map(activeReservation));
+  const updates = shipments.map((shipment, i) => ({ ...shipment, status: statuses[i]! }));
+  expect(itemProgress(lines, updates)).toEqual([
+    { sku: "B", quantity: 2, shipped: 0, delivered: 0 },
+    { sku: "A", quantity: 5, shipped: 3, delivered: 1 },
+  ]);
 });

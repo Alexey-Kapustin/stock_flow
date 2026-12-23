@@ -1,4 +1,4 @@
-import { auth, Command, type Identity, key, parse } from "@configuration/http";
+import { auth, Command, type Identity, internalAuth, key, parse } from "@configuration/http";
 import { claim, empty, type FulfillmentAction, id, scan, shortage } from "@contracts";
 import { sync } from "@contracts/network";
 import { Controller, Get, Inject, Param, Post, Req } from "@nestjs/common";
@@ -10,6 +10,11 @@ export class TasksController {
   constructor(@Inject(PickingService) private readonly picking: PickingService) {}
   private taskCommand(req: FastifyRequest, value: string, who: Identity, action: FulfillmentAction) {
     return this.picking.act(who, "task", parse(id, value), action, key(req));
+  }
+
+  @Post("internal/tasks/:id/reconcile")
+  repair(@Req() req: FastifyRequest, @Param("id") value: string) {
+    return this.picking.repair(internalAuth(req), parse(id, value));
   }
 
   @Get("v1/tasks")

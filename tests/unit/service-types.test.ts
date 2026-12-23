@@ -12,7 +12,6 @@ import type { ScanConflict } from "@picking/services/types";
 import type { ReceivingService } from "@receiving/services/receiving.service";
 import type { WarehousesService } from "@warehouse/services/warehouses.service";
 
-// These assertions run during typecheck and include types inferred from raw SQL.
 test("repository and service results preserve row types and missing records", () => {
   expectTypeOf<OrdersRepository["detail"]>().returns.toEqualTypeOf<Promise<Detail | undefined>>();
   expectTypeOf<InventoryQueryService["movements"]>().returns.toEqualTypeOf<Promise<Movement[]>>();

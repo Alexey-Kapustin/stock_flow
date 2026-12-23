@@ -1,4 +1,4 @@
-import { DocumentsRepository } from "@configuration/documents";
+import { documentTransaction } from "@configuration/documents";
 import { conflict, missing } from "@configuration/errors";
 import { internal } from "@configuration/http";
 import { id } from "@contracts";
@@ -7,6 +7,7 @@ import { fingerprint } from "@contracts/fingerprint";
 import { type Transfer, type TransferCommand, transfer } from "@contracts/network";
 import { operationResult } from "@contracts/responses";
 import { Inject, Injectable } from "@nestjs/common";
+import { jobActor, OperationJobs } from "@resilience/jobs";
 import { WarehousesService } from "@warehouse/services/warehouses.service";
 import { z } from "zod";
 
@@ -15,42 +16,53 @@ const transferDocument = transfer.safeExtend({
   received: z.int().nonnegative(),
   inTransit: z.int().nonnegative(),
 });
+type Movement = { who: Actor; command: TransferCommand; key: string; document: z.infer<typeof transferDocument> };
 
 @Injectable()
 export class TransfersService {
+  private readonly sendJob;
+  private readonly arrivalJob;
   constructor(
-    @Inject(DocumentsRepository) private readonly store: DocumentsRepository,
+    @Inject(OperationJobs) jobs: OperationJobs,
     @Inject(WarehousesService) private readonly warehouses: WarehousesService,
-  ) {}
-  private post(who: Actor, key: string, body: TransferCommand) {
-    return internal(operationResult, "inventory", "/internal/transfers", who.merchant, who.actor, { key, body });
+  ) {
+    const move = async ({ who, key, command, document }: Movement) => {
+      await internal(operationResult, "inventory", "/internal/transfers", who.merchant, who.actor, {
+        key,
+        body: command,
+      });
+      return async (tx: import("@configuration/database").Tx) => {
+        await documentTransaction(tx).save(who.merchant, document.transferId, document);
+        return command.action === "SEND" ? document : { ...document, receiptId: key };
+      };
+    };
+    this.sendJob = jobs.define("send", move);
+    this.arrivalJob = jobs.define("arrival", move);
   }
   async send(who: Actor, key: string, body: Transfer) {
     if (who.warehouse !== body.from || !(await this.warehouses.rates()).some((w) => w.warehouseId === body.to))
       throw missing("WAREHOUSE_NOT_FOUND");
-    return this.store.transaction((tx) =>
-      tx.once(who.merchant, "send", key, body, async () => {
-        const transferId = "TR-" + fingerprint([who.merchant, key]);
-        const document = { ...body, transferId, received: 0, inTransit: body.quantity };
-        await this.post(who, transferId, { ...body, transferId, action: "SEND", offset: 0 });
-        await tx.save(who.merchant, transferId, document);
-        return document;
-      }),
-    );
+    const transferId = "TR-" + fingerprint([who.merchant, key]);
+    return this.sendJob(who.merchant, key, transferId, body, async () => ({
+      who: jobActor(who),
+      key: transferId,
+      command: { ...body, transferId, action: "SEND", offset: 0 },
+      document: { ...body, transferId, received: 0, inTransit: body.quantity },
+    }));
   }
   receive(who: Actor, key: string, id: string, quantity: number) {
-    return this.store.transaction((tx) =>
-      tx.once(who.merchant, "arrival", key, { id, quantity, warehouse: who.warehouse }, async () => {
-        const doc = await tx.get(who.merchant, id, transferDocument);
-        if (!doc || who.warehouse !== doc.to) throw missing("TRANSFER_NOT_FOUND");
-        if (quantity > doc.inTransit) throw conflict("TRANSFER_EXCEEDED");
-        const { received, inTransit, ...transfer } = doc;
-        const receiptId = "ARR-" + fingerprint([id, received]);
-        await this.post(who, receiptId, { ...transfer, action: "RECEIVE", offset: received, quantity });
-        const updated = { ...doc, received: received + quantity, inTransit: inTransit - quantity };
-        await tx.save(who.merchant, id, updated);
-        return { ...updated, receiptId };
-      }),
-    );
+    return this.arrivalJob(who.merchant, key, id, { id, quantity, warehouse: who.warehouse }, async (tx) => {
+      const doc = await documentTransaction(tx).get(who.merchant, id, transferDocument);
+      if (!doc || who.warehouse !== doc.to) throw missing("TRANSFER_NOT_FOUND");
+      if (quantity > doc.inTransit) throw conflict("TRANSFER_EXCEEDED");
+      const { received, inTransit, ...transfer } = doc;
+      const receiptId = "ARR-" + fingerprint([id, received]);
+      return {
+        who: jobActor(who),
+        key: receiptId,
+        command: { ...transfer, action: "RECEIVE", offset: received, quantity },
+        document: { ...doc, received: received + quantity, inTransit: inTransit - quantity },
+      };
+    });
   }
 }

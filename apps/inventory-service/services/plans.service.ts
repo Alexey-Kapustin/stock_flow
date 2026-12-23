@@ -2,7 +2,7 @@ import { conflict } from "@configuration/errors";
 import type { PlanCommand, Reservation } from "@contracts";
 import type { PlanResult } from "@contracts/responses";
 import { InventoryRepository } from "@inventory/repositories/inventory.repository";
-import { save } from "@inventory/services/reservations.service";
+import { saveReservation } from "@inventory/services/reservation-events";
 import { snapshot } from "@inventory/services/snapshot";
 import { transition } from "@inventory/services/transitions";
 import type { Actor } from "@inventory/services/types";
@@ -47,7 +47,7 @@ export class PlansService {
             continue;
           }
           const next = await transition(tx, ctx, row, lines, { type: "cancel" });
-          reservations.push(next.event ? await save(tx, who, key, row, next) : snapshot(row, lines));
+          reservations.push(next ? await saveReservation(tx, who, key, row, next) : snapshot(row, lines));
         }
         return { expired: false, reservations };
       }),

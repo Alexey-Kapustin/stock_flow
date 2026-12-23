@@ -91,3 +91,10 @@ export async function span<T>(name: string, work: () => Promise<T>, headers?: Re
     }
   });
 }
+
+export const workerRuns = new Counter({
+  name: "stockflow_worker_runs_total",
+  help: "Completed periodic runs by task and outcome",
+  labelNames: ["task", "outcome"],
+  registers: [registry],
+});

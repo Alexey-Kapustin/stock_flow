@@ -29,6 +29,5 @@ export class OrderClient implements Dependencies {
         }),
       job.headers,
     );
-  retryLog: Dependencies["retryLog"] = (orderId, error) =>
-    log("error", "reserve command will be retried", { orderId, error });
+  retryLog: Dependencies["retryLog"] = (orderId, error) => log("error", "reservation step failed", { orderId, error });
 }

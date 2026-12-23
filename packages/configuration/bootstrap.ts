@@ -1,3 +1,4 @@
+import { deadline } from "@resilience/policy";
 import "reflect-metadata";
 import { database, migrate } from "@configuration/database";
 import { Failure } from "@configuration/errors";
@@ -24,7 +25,7 @@ export async function bootstrap(name: string, appModule: Type, options: Options 
       { logger: false, abortOnError: false },
     );
     const stopKafka = options.kafkaGroup ? connectKafka(app, options.kafkaGroup) : undefined;
-    configure(app);
+    configure(app, name);
     const document = new DocumentBuilder()
       .setTitle(name)
       .setVersion("1")
@@ -65,7 +66,7 @@ export async function bootstrap(name: string, appModule: Type, options: Options 
   }
 }
 
-function configure(app: INestApplication) {
+function configure(app: INestApplication, name: string) {
   const fastify = app.getHttpAdapter().getInstance();
   const requests = new WeakMap<FastifyRequest, () => void>();
   fastify.addHook("onRequest", (request: FastifyRequest, reply: FastifyReply, done: () => void) => {
@@ -98,7 +99,12 @@ function configure(app: INestApplication) {
           });
           active.end();
         });
-        done();
+        const upstream = Number(request.headers["x-stockflow-deadline"]);
+        const local = Date.now() + 30000;
+        deadline.run(
+          name !== "api-gateway" && Number.isSafeInteger(upstream) ? Math.min(local, upstream) : local,
+          done,
+        );
       });
   });
   fastify.addHook("onResponse", (request: FastifyRequest, _reply: FastifyReply, done: () => void) => {
@@ -117,6 +123,8 @@ function configure(app: INestApplication) {
               ? Number(error.getStatus())
               : 500;
       if (status >= 500) log("error", "request failed", { error: String(error) });
+      if (error instanceof Failure && error.retryAfterMs)
+        reply.header("Retry-After", Math.ceil(error.retryAfterMs / 1000));
       reply.status(status).send(
         error instanceof Failure
           ? { code: error.code, details: error.details }

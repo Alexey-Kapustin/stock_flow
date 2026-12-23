@@ -4,7 +4,6 @@ import type { ReservationLine } from "@contracts";
 
 export type Cell = { location: string; x: number; y: number };
 export function pickingRoute(lines: ReservationLine[], cells: Cell[]) {
-  // The demo layout has unobstructed rectangular aisles.
   const nodes = [...cells, { location: "START", x: 0, y: 0 }, { location: "DOCK-2", x: 2, y: 0 }];
   const graph: Graph = new Map(
     nodes.map((a) => [

@@ -3,16 +3,10 @@ import type { Once } from "@contracts/json";
 import type { AllocationResult, PlanResult, ReserveResult } from "@contracts/responses";
 import type { OrderInput } from "@order/models/order";
 import type { Allocation, Progress } from "@order/models/plan";
+import type { OrderState } from "@order/models/transitions";
 
 export type Actor = { merchant: string; actor: string; warehouse?: string };
-export type Row = {
-  status: OrderStatus;
-  version: number;
-  created_at: Date;
-  warehouse: string | null;
-  allocation: Allocation | null;
-  request: OrderInput | null;
-};
+export type Row = OrderState & { created_at: Date };
 export type Job = {
   orderId: string;
   merchant: string;
@@ -21,8 +15,10 @@ export type Job = {
   attempts: number;
   progress: Progress | null;
 };
+export type ClaimedJob = Job & { lease: string };
 type Publish = (event: NewEvent) => Promise<void>;
 export interface ProjectOrder {
+  cancellationPending(merchant: string, orderId: string): Promise<boolean>;
   lock(merchant: string, orderId: string): Promise<Row | undefined>;
   save(id: string, status: OrderStatus, allocation: Allocation | null, reason?: string): Promise<number>;
   schedule(orderId: string, payload: Job["payload"], headers: Job["headers"], progress?: Progress): Promise<void>;
@@ -33,10 +29,10 @@ export interface OrderTransaction extends ProjectOrder {
   once: Once;
   external(merchant: string, id: string): Promise<{ id: string; fingerprint: string } | undefined>;
   create(merchant: string, hash: string, order: OrderInput): Promise<string>;
-  nextJob(): Promise<Job | undefined>;
+  owns(orderId: string, lease: string): Promise<boolean>;
   progress(id: string, plan: Progress, outcome?: string): Promise<void>;
   finish(orderId: string): Promise<void>;
-  retry(orderId: string, seconds: number): Promise<void>;
+  retry(orderId: string, seconds: number | null, error: string): Promise<void>;
 }
 export type Detail = {
   warehouseId: string | null;
@@ -52,6 +48,7 @@ export type Detail = {
   shipments: { shipmentId: string; carrier: string | null }[];
 };
 export interface Orders {
+  claimJobs(limit: number): Promise<ClaimedJob[]>;
   transaction<T>(work: (tx: OrderTransaction) => Promise<T>): Promise<T>;
   review(merchant: string): Promise<{ orderId: string; reason: string }[]>;
   detail(merchant: string, id: string): Promise<Detail | undefined>;

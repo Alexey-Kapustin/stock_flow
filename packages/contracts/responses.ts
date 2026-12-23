@@ -53,6 +53,5 @@ export type ReserveResult = z.infer<typeof reserveResult>;
 export type PlanResult = z.infer<typeof planResult>;
 
 export const orderSummary = z.object({ planId: id.optional(), status: orderStatuses });
-// Until dispatch the shipping service serves the current reservation.
 export const shipmentResult = z.union([shipment, reservation.extend({ shipmentId: id })]);
 export type ShipmentResult = z.infer<typeof shipmentResult>;

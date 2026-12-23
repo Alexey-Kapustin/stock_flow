@@ -1,4 +1,3 @@
-// Optional object properties are omitted by JSON.stringify.
 export type JsonObject = { [key: string]: JsonValue | undefined };
 export type JsonValue = null | boolean | number | string | JsonObject | JsonValue[];
 

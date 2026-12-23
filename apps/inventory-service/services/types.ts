@@ -11,7 +11,7 @@ export type Item = { sku: string; quantity: number };
 export type LotItem = Item & { lot: string };
 export type Transition = {
   state: ReservationState;
-  event: ReservationChange | "";
+  event: ReservationChange;
   worker?: string;
   tote?: string;
   carrier?: string;
@@ -20,16 +20,17 @@ export type Transition = {
 export type ReservationRecord = Omit<Reservation, "lines"> & { expired: boolean; confirmed: boolean };
 export type Expiration = Scope & { orderId: string };
 export type Dispute = Scope & LotItem & { location: string; orderId: string };
-export interface InventoryTransaction {
+export interface InventoryTransaction extends ReservationQueries, StorageQueries {
   identify(prefix: string): string;
   once: Once;
   lockStock(scope: Scope): Promise<void>;
   lockPutaway(warehouse: string): Promise<void>;
   publish(event: NewEvent): Promise<void>;
   move(ctx: MoveContext, kind: MovementKind, item: LotItem, from: Point, to: Point): Promise<void>;
+}
+export interface ReservationQueries {
   reservation(merchant: string, orderId: string, locked?: boolean): Promise<ReservationRecord | undefined>;
   reservationLines(reservationId: string): Promise<ReservationLine[]>;
-  candidates(scope: Scope, skus: string[]): Promise<Omit<ReservationLine, "lineId" | "picked" | "disputed">[]>;
   lockPlan(merchant: string, planId: string): Promise<ReservationRecord[]>;
   confirmPlan(merchant: string, planId: string): Promise<void>;
   pinPlan(merchant: string, planId: string): Promise<void>;
@@ -47,6 +48,9 @@ export interface InventoryTransaction {
   toteInUse(warehouse: string, tote: string): Promise<boolean>;
   wasPacked(merchant: string, orderId: string): Promise<boolean>;
   changeReservation(reservationId: string, next: Transition): Promise<ReservationRecord>;
+}
+export interface StorageQueries {
+  candidates(scope: Scope, skus: string[]): Promise<Omit<ReservationLine, "lineId" | "picked" | "disputed">[]>;
   expiration(scope: Scope, item: LotItem): Promise<Date | null>;
   putLot(scope: Scope, lot: LotItem, expiration: Date | null): Promise<boolean>;
   addReceiptLine(merchant: string, receiptId: string, line: LotItem): Promise<void>;
