@@ -1,5 +1,6 @@
 FROM oven/bun:1.3.13 AS realm
 WORKDIR /app
+COPY tsconfig.json tsconfig.json
 COPY packages/contracts/access.ts packages/contracts/
 COPY packages/testing/accounts.ts packages/testing/
 COPY infrastructure/keycloak/realm.ts infrastructure/keycloak/

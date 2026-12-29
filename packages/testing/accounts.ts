@@ -1,4 +1,4 @@
-import { type Role, warehouseId } from "@contracts";
+import { type Role, warehouseId } from "@contracts/access";
 
 export type Tenant = "M-01" | "M-02";
 
