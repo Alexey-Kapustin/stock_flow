@@ -1,9 +1,10 @@
-import { auth, Command, key, parse } from "@configuration/http";
+import { CurrentUser, IdempotencyKey, type Identity } from "@configuration/auth";
+import { Command, CommandBody, IdPipe, type Input, parse } from "@configuration/validation";
 import { id } from "@contracts";
 import { InventoryQueryService } from "@inventory/services/inventory-query.service";
 import { StockReceivingService } from "@inventory/services/receiving.service";
-import { Controller, Get, Inject, Param, Post, Query, Req } from "@nestjs/common";
-import type { FastifyRequest } from "fastify";
+import { Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { ApiQuery } from "@nestjs/swagger";
 import { z } from "zod";
 
 const count = z.strictObject({ found: z.number().int().min(0).max(1_000_000) });
@@ -11,40 +12,42 @@ const count = z.strictObject({ found: z.number().int().min(0).max(1_000_000) });
 @Controller()
 export class InventoryController {
   constructor(
-    @Inject(InventoryQueryService) private readonly queries: InventoryQueryService,
-    @Inject(StockReceivingService) private readonly receiving: StockReceivingService,
+    private readonly queries: InventoryQueryService,
+    private readonly receiving: StockReceivingService,
   ) {}
   @Get("v1/inventory")
-  inventory(@Req() req: FastifyRequest, @Query("warehouseId") warehouse?: string, @Query("sku") sku?: string) {
-    return this.queries.balances(auth(req), parse(id.optional(), warehouse), parse(id.optional(), sku));
+  @ApiQuery({ name: "warehouseId", required: false, type: String })
+  @ApiQuery({ name: "sku", required: false, type: String })
+  inventory(@CurrentUser() who: Identity, @Query("warehouseId") warehouse?: string, @Query("sku") sku?: string) {
+    return this.queries.balances(who, parse(id.optional(), warehouse), parse(id.optional(), sku));
   }
 
   @Get("v1/movements")
-  journal(@Req() req: FastifyRequest, @Query("orderId") order?: string, @Query("warehouseId") warehouse?: string) {
-    return this.queries.movements(auth(req), parse(id.optional(), order), parse(id.optional(), warehouse));
+  @ApiQuery({ name: "warehouseId", required: false, type: String })
+  @ApiQuery({ name: "orderId", required: false, type: String })
+  journal(@CurrentUser() who: Identity, @Query("orderId") order?: string, @Query("warehouseId") warehouse?: string) {
+    return this.queries.movements(who, parse(id.optional(), order), parse(id.optional(), warehouse));
   }
 
   @Get("v1/inventory/reconcile")
-  reconcile(@Req() req: FastifyRequest, @Query("warehouseId") warehouse: string) {
-    return this.queries.reconcile(auth(req), parse(id, warehouse));
+  reconcile(@CurrentUser() who: Identity, @Query("warehouseId", IdPipe) warehouse: string) {
+    return this.queries.reconcile(who, warehouse);
   }
 
   @Get("v1/recounts")
-  recounts(@Req() req: FastifyRequest) {
-    return this.queries.recounts(auth(req, "supervisor"));
+  recounts(@CurrentUser("supervisor") who: Identity) {
+    return this.queries.recounts(who);
   }
 
   @Post("v1/recounts/:id/complete")
   @Command(count)
-  count(@Req() req: FastifyRequest, @Param("id") disputeId: string) {
-    const { merchant, actor, warehouse } = auth(req, "supervisor");
-    return this.receiving.recount(
-      merchant,
-      actor,
-      parse(id, disputeId),
-      key(req),
-      parse(count, req.body).found,
-      warehouse!,
-    );
+  count(
+    @CurrentUser("supervisor") who: Identity,
+    @Param("id", IdPipe) disputeId: string,
+    @IdempotencyKey() key: string,
+    @CommandBody() body: Input<typeof count>,
+  ) {
+    const { merchant, actor, warehouse } = who;
+    return this.receiving.recount(merchant, actor, disputeId, key, body.found, warehouse!);
   }
 }

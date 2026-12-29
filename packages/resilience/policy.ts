@@ -1,5 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Failure } from "@configuration/errors";
+import {
+  BulkheadFullError,
+  BulkheadPolicy,
+  CircuitBreakerPolicy,
+  CircuitOpenError,
+  ResiliencePolicy,
+} from "@nestjs/resilience";
 
 export const deadline = new AsyncLocalStorage<number>();
 
@@ -31,37 +38,37 @@ export async function retryTransaction<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export class DependencyGuard {
-  private active = 0;
-  private failures = 0;
-  private openUntil = 0;
-  private probing = false;
-  constructor(
-    private readonly limit = 64,
-    private readonly threshold = 5,
-    private readonly cooldown = 5000,
-  ) {}
-
+  private readonly policy: ResiliencePolicy;
+  constructor(limit = 64, threshold = 5, cooldown = 5000) {
+    this.policy = ResiliencePolicy.wrap(
+      new CircuitBreakerPolicy({
+        failureRateThreshold: 100,
+        minimumCalls: threshold,
+        slidingWindow: { type: "count", size: threshold },
+        openDuration: cooldown,
+        halfOpenMaxCalls: 1,
+        recordIf: () => true,
+      }),
+      new BulkheadPolicy({ maxConcurrent: limit, maxQueue: 0 }),
+    );
+  }
   async run<T>(work: () => Promise<T>): Promise<T> {
-    if (this.openUntil > Date.now() || this.probing)
-      throw new Failure(503, "CIRCUIT_OPEN", undefined, Math.max(0, this.openUntil - Date.now()));
-    if (this.active >= this.limit) throw new Failure(503, "DEPENDENCY_BUSY");
-    const probe = this.openUntil !== 0;
-    this.probing = probe;
-    this.active++;
     try {
-      const result = await work();
-      if (probe || !this.openUntil) this.openUntil = this.failures = 0;
-      return result;
+      const result = await this.policy.execute(async () => {
+        try {
+          return { value: await work() };
+        } catch (error) {
+          // A business rejection is still a successful connection to the dependency.
+          if (permanent(error) || (error instanceof Failure && error.code === "OPERATION_PENDING")) return { error };
+          throw error;
+        }
+      });
+      if ("error" in result) throw result.error;
+      return result.value;
     } catch (error) {
-      if (probe || !this.openUntil) {
-        if (permanent(error) || (error instanceof Failure && error.code === "OPERATION_PENDING"))
-          this.openUntil = this.failures = 0;
-        else if (probe || ++this.failures >= this.threshold) this.openUntil = Date.now() + this.cooldown;
-      }
+      if (error instanceof CircuitOpenError) throw new Failure(503, "CIRCUIT_OPEN", undefined, error.retryAfterMs);
+      if (error instanceof BulkheadFullError) throw new Failure(503, "DEPENDENCY_BUSY");
       throw error;
-    } finally {
-      this.active--;
-      if (probe) this.probing = false;
     }
   }
 }

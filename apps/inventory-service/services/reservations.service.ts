@@ -9,12 +9,12 @@ import { snapshot } from "@inventory/services/snapshot";
 import { allocate, allocateLines } from "@inventory/services/stock-selection";
 import { transition } from "@inventory/services/transitions";
 import type { Actor, InventoryTransaction } from "@inventory/services/types";
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 
 @Injectable()
 export class ReservationsService {
   private readonly ttl = Number(process.env.RESERVATION_TTL_SECONDS ?? 900);
-  constructor(@Inject(InventoryRepository) private readonly store: InventoryRepository) {
+  constructor(private readonly store: InventoryRepository) {
     if (!Number.isSafeInteger(this.ttl) || this.ttl < 1)
       throw Error("RESERVATION_TTL_SECONDS must be a positive integer");
   }
@@ -28,27 +28,25 @@ export class ReservationsService {
   reserve(who: Actor, key: string, body: ReserveCommand): Promise<ReserveResult> {
     const { merchant, actor } = who;
     const scope = { merchant, warehouse: body.warehouseId };
-    return this.store.transaction((tx) =>
-      tx.once(merchant, "reserve", key, body, async () => {
-        if (body.allocation) await tx.lockPlan(merchant, body.allocation.planId);
-        await tx.lockStock(scope);
-        if (await tx.reservation(merchant, body.orderId)) throw conflict("ORDER_ALREADY_RESERVED");
-        const items = await allocate(tx, scope, body.items);
-        if (!items) return { status: "REJECTED" as const, reason: "INSUFFICIENT_STOCK" };
-        const row = await tx.createReservation(scope, body.orderId, this.ttl, body.allocation);
-        for (const item of body.items) await tx.addDemand(row.reservationId, item);
-        await allocateLines(
-          tx,
-          { ...scope, actor, orderId: body.orderId, operation: tx.identify("op") },
-          row.reservationId,
-          items,
-        );
-        return {
-          status: "RESERVED" as const,
-          reservation: await publishReservation(tx, merchant, key, row, items, "created"),
-        };
-      }),
-    );
+    return this.store.command(merchant, "reserve", key, body, async (tx) => {
+      if (body.allocation) await tx.lockPlan(merchant, body.allocation.planId);
+      await tx.lockStock(scope);
+      if (await tx.reservation(merchant, body.orderId)) throw conflict("ORDER_ALREADY_RESERVED");
+      const items = await allocate(tx, scope, body.items);
+      if (!items) return { status: "REJECTED" as const, reason: "INSUFFICIENT_STOCK" };
+      const row = await tx.createReservation(scope, body.orderId, this.ttl, body.allocation);
+      for (const item of body.items) await tx.addDemand(row.reservationId, item);
+      await allocateLines(
+        tx,
+        { ...scope, actor, orderId: body.orderId, operation: tx.identify("op") },
+        row.reservationId,
+        items,
+      );
+      return {
+        status: "RESERVED" as const,
+        reservation: await publishReservation(tx, merchant, key, row, items, "created"),
+      };
+    });
   }
 
   execute(who: Actor, orderId: string, key: string, action: FulfillmentAction): Promise<Reservation> {
@@ -71,10 +69,8 @@ export class ReservationsService {
       }
     }
     const payload = { orderId, action, actor: who.actor };
-    return this.store.transaction((tx) =>
-      tx.once(who.merchant, action.type, key, payload, () =>
-        action.type === "scan" ? tx.once(who.merchant, "scan-id", action.scanId, payload, () => apply(tx)) : apply(tx),
-      ),
+    return this.store.command(who.merchant, action.type, key, payload, (tx) =>
+      action.type === "scan" ? tx.once(who.merchant, "scan-id", action.scanId, payload, () => apply(tx)) : apply(tx),
     );
   }
 }

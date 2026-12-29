@@ -3,6 +3,7 @@ import { check } from "k6";
 import exec from "k6/execution";
 
 const run = __ENV.RUN_ID || `k6-${Date.now()}`;
+if (!__ENV.ACCESS_TOKEN) throw new Error("Set ACCESS_TOKEN with bun tools/cli/index.ts auth token");
 const base = __ENV.ORDER_URL || "http://127.0.0.1:3003";
 
 export const options = {
@@ -20,7 +21,7 @@ export default function () {
     headers: {
       "Content-Type": "application/json",
       "Idempotency-Key": id,
-      Authorization: "Bearer stockflow-m-01-merchant",
+      Authorization: `Bearer ${__ENV.ACCESS_TOKEN}`,
     },
   });
   check(response, { "accepted and persisted": result => result.status === 202 && Boolean(result.json("orderId")) });

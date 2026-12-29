@@ -1,13 +1,12 @@
 import { AnalyticsService } from "@analytics/services/analytics.service";
-import { auth } from "@configuration/http";
-import { Controller, Get, Inject, Req } from "@nestjs/common";
-import type { FastifyRequest } from "fastify";
+import { CurrentUser, type Identity } from "@configuration/auth";
+import { Controller, Get } from "@nestjs/common";
 
 @Controller("v1/analytics")
 export class AnalyticsController {
-  constructor(@Inject(AnalyticsService) private readonly analytics: AnalyticsService) {}
+  constructor(private readonly analytics: AnalyticsService) {}
   @Get("orders")
-  orders(@Req() req: FastifyRequest) {
-    return this.analytics.orders(auth(req, "merchant").merchant);
+  orders(@CurrentUser("merchant") who: Identity) {
+    return this.analytics.orders(who.merchant);
   }
 }

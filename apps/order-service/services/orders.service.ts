@@ -1,7 +1,7 @@
 import { conflict, missing } from "@configuration/errors";
 import { demoWarehouses } from "@contracts";
 import { fingerprint } from "@contracts/fingerprint";
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { OrderClient } from "@order/clients/order.client";
 import { accepted, type OrderInput, orderEvent } from "@order/models/order";
 import { itemProgress } from "@order/models/plan";
@@ -15,9 +15,9 @@ export class OrdersService {
   private readonly submitCancellation;
 
   constructor(
-    @Inject(OrdersRepository) private readonly store: OrdersRepository,
-    @Inject(OrderClient) dependencies: OrderClient,
-    @Inject(OperationJobs) jobs: OperationJobs,
+    private readonly store: OrdersRepository,
+    dependencies: OrderClient,
+    jobs: OperationJobs,
   ) {
     this.submitCancellation = defineCancellation(jobs, dependencies);
   }

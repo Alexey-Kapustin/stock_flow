@@ -15,7 +15,7 @@ bun run stockflow simulate --scenario load --seed 1042 --orders 200 --concurrenc
 k6 измеряет время приёма заказов API отдельно от времени резервирования. Для оценки работы всей цепочки дополнительно используйте сценарий CLI и метрики очереди.
 
 ```bash
-k6 run -e ORDER_URL=http://127.0.0.1:3003 -e VUS=16 -e ITERATIONS=200 tests/performance/orders.k6.js
+ACCESS_TOKEN=$(bun tools/cli/index.ts auth token) k6 run -e ORDER_URL=http://127.0.0.1:3003 -e VUS=16 -e ITERATIONS=200 tests/performance/orders.k6.js
 ```
 
 ## Первый локальный прогон

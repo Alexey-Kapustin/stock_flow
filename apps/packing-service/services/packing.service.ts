@@ -3,7 +3,7 @@ import { documentTransaction } from "@configuration/documents";
 import { conflict } from "@configuration/errors";
 import { ShipmentClient } from "@configuration/shipment";
 import type { Actor } from "@contracts/documents";
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { jobActor, OperationJobs } from "@resilience/jobs";
 
 type Packing = {
@@ -18,8 +18,8 @@ type Packing = {
 export class PackingService {
   private readonly submit;
   constructor(
-    @Inject(OperationJobs) jobs: OperationJobs,
-    @Inject(ShipmentClient) private readonly api: ShipmentClient,
+    jobs: OperationJobs,
+    private readonly api: ShipmentClient,
   ) {
     this.submit = jobs.define("pack", async ({ who, id, key, weight, boxes }: Packing) => {
       const row = await this.api.pack(who, id, key);

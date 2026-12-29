@@ -1,51 +1,57 @@
-import { auth, Command, internalAuth, key, parse } from "@configuration/http";
-import { empty, id, order } from "@contracts";
-import { Controller, Get, HttpCode, Inject, Param, Post, Req } from "@nestjs/common";
+import { CurrentUser, IdempotencyKey, type Identity, InternalActor } from "@configuration/auth";
+import { Command, CommandBody, IdPipe, type Input } from "@configuration/validation";
+import { empty, order } from "@contracts";
+import type { Actor } from "@contracts/documents";
+import { Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { traceHeaders } from "@observability";
 import { OrdersService } from "@order/services/orders.service";
-import type { FastifyRequest } from "fastify";
 
 @Controller("v1/orders")
 export class OrdersController {
-  constructor(@Inject(OrdersService) private readonly orders: OrdersService) {}
+  constructor(private readonly orders: OrdersService) {}
   @Post()
   @HttpCode(202)
   @Command(order)
-  create(@Req() req: FastifyRequest) {
-    const { merchant } = auth(req, "merchant");
-    return this.orders.create(merchant, key(req), parse(order, req.body), traceHeaders());
+  create(
+    @CurrentUser("merchant") who: Identity,
+    @IdempotencyKey() key: string,
+    @CommandBody() body: Input<typeof order>,
+  ) {
+    return this.orders.create(who.merchant, key, body, traceHeaders());
   }
 
   @Get("manual-review")
-  queue(@Req() req: FastifyRequest) {
-    return this.orders.review(auth(req, "merchant").merchant);
+  queue(@CurrentUser("merchant") who: Identity) {
+    return this.orders.review(who.merchant);
   }
 
   @Get(":id")
-  order(@Req() req: FastifyRequest, @Param("id") value: string) {
-    return this.orders.get(auth(req), parse(id, value));
+  order(@CurrentUser() who: Identity, @Param("id", IdPipe) value: string) {
+    return this.orders.get(who, value);
   }
 
   @Get(":id/shipments")
-  async shipments(@Req() req: FastifyRequest, @Param("id") value: string) {
-    return (await this.orders.get(auth(req), parse(id, value))).shipments;
+  async shipments(@CurrentUser() who: Identity, @Param("id", IdPipe) value: string) {
+    return (await this.orders.get(who, value)).shipments;
   }
 
   @Post(":id/cancel")
   @HttpCode(202)
   @Command(empty)
-  cancel(@Req() req: FastifyRequest, @Param("id") value: string) {
-    const who = auth(req, "merchant", "supervisor");
-    parse(empty, req.body ?? {});
-    return this.orders.cancel(who, key(req), parse(id, value));
+  cancel(
+    @CurrentUser("merchant", "supervisor") who: Identity,
+    @Param("id", IdPipe) value: string,
+    @IdempotencyKey() key: string,
+  ) {
+    return this.orders.cancel(who, key, value);
   }
 }
 
 @Controller("internal/orders")
 export class InternalOrdersController {
-  constructor(@Inject(OrdersService) private readonly orders: OrdersService) {}
+  constructor(private readonly orders: OrdersService) {}
   @Get(":id")
-  order(@Req() req: FastifyRequest, @Param("id") value: string) {
-    return this.orders.get(internalAuth(req), parse(id, value));
+  order(@InternalActor() who: Actor, @Param("id", IdPipe) value: string) {
+    return this.orders.get(who, value);
   }
 }

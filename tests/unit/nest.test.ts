@@ -17,24 +17,10 @@ import { MODULE_METADATA } from "@nestjs/common/constants";
 import { ServerKafka } from "@nestjs/microservices";
 import { FastifyAdapter } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
-import {
-  type CompiledQuery,
-  DummyDriver,
-  Kysely,
-  PostgresAdapter,
-  PostgresIntrospector,
-  PostgresQueryCompiler,
-} from "kysely";
+import { DataSource } from "typeorm";
 
-function testDatabase(driver = new DummyDriver()) {
-  return new Kysely<Record<string, never>>({
-    dialect: {
-      createAdapter: () => new PostgresAdapter(),
-      createDriver: () => driver,
-      createIntrospector: (db) => new PostgresIntrospector(db),
-      createQueryCompiler: () => new PostgresQueryCompiler(),
-    },
-  });
+function testDatabase() {
+  return new DataSource({ type: "postgres" });
 }
 
 test("Nest resolves every application and its event handlers with the production runtime module", async () => {
@@ -58,7 +44,6 @@ test("Nest resolves every application and its event handlers with the production
       }
     } finally {
       await context.close();
-      await db?.destroy();
     }
   }
   expect(subscribers).toHaveLength(6);
@@ -75,7 +60,7 @@ test("Inventory restricts employee queries to their own warehouse", async () => 
     .compile();
   try {
     const queries = context.get(InventoryQueryService);
-    const who = { merchant: "M-01", actor: "alice", role: "picker", warehouse: "WH-MSK-01" } as const;
+    const who = { merchant: "M-01", actor: "alice", roles: ["picker" as const], warehouse: "WH-MSK-01" };
     await queries.balances(who);
     expect(balances).toHaveBeenCalledWith(who.merchant, who.warehouse, undefined);
     expect(() => queries.balances(who, "WH-KLG-01")).toThrow("WAREHOUSE_NOT_FOUND");
@@ -83,24 +68,28 @@ test("Inventory restricts employee queries to their own warehouse", async () => 
     expect(() => queries.reconcile(who, "WH-KLG-01")).toThrow("WAREHOUSE_NOT_FOUND");
   } finally {
     await context.close();
-    await db.destroy();
   }
 });
 
 test("Nest Kafka routes a raw message through inbox and projects only the first delivery", async () => {
-  const queries: CompiledQuery[] = [];
-  const driver = new DummyDriver();
-  const connection = await driver.acquireConnection();
-  let duplicate = false;
-  connection.executeQuery = async (query) => {
-    queries.push(query);
-    if (!query.sql.includes("insert into inbox")) return { rows: [] };
-    const numAffectedRows = duplicate ? 0n : 1n;
-    duplicate = true;
-    return { rows: [], numAffectedRows };
+  const queries: unknown[][] = [];
+  const db = testDatabase();
+  const runner = db.createQueryRunner();
+  Object.defineProperty(runner, "isTransactionActive", { value: true });
+  const tx = runner.manager;
+  const seen = new Set<unknown>();
+  tx.query = async <T>(sql: string, params: unknown[] = []) => {
+    queries.push(params);
+    const inserted = sql.includes("insert into inbox") && !seen.has(params[0]);
+    if (inserted) seen.add(params[0]);
+    return (inserted ? [{ event_id: params[0] }] : []) as T;
   };
-  driver.acquireConnection = async () => connection;
-  const db = testDatabase(driver);
+  type Work<T> = (manager: typeof tx) => Promise<T>;
+  db.transaction = async <T>(first: string | Work<T>, second?: Work<T>) => {
+    const work = typeof first === "string" ? second : first;
+    if (!work) throw new Error("Missing transaction callback");
+    return work(tx);
+  };
   const context = await Test.createTestingModule({
     imports: [RuntimeModule.register("analytics", AnalyticsModule, db)],
   }).compile();
@@ -135,13 +124,12 @@ test("Nest Kafka routes a raw message through inbox and projects only the first 
         pause: () => () => {},
       });
     }
-    expect(queries.map((q) => q.parameters)).toEqual([
+    expect(queries).toEqual([
       [event.eventId],
       [event.merchantId, event.aggregateId, "RESERVED", event.aggregateVersion, event.occurredAt],
       [event.eventId],
     ]);
   } finally {
     await app.close();
-    await db.destroy();
   }
 });

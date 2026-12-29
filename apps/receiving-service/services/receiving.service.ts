@@ -1,10 +1,11 @@
 import { conflict, invalid, missing } from "@configuration/errors";
 import type { putaway, ShippingRate } from "@contracts";
+import type { Actor } from "@contracts/documents";
 import { fingerprint } from "@contracts/fingerprint";
 import type { Once } from "@contracts/json";
-import type { ReturnedStock } from "@contracts/network";
+import type { ReturnedStock, StorageLimit } from "@contracts/network";
 import type { OperationResult, Product, PutawayResult, ReceiveResult, StorageCell } from "@contracts/responses";
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { DirectoryClient, InventoryClient } from "@receiving/clients/receiving.client";
 import { discrepancies, type Receipt, type ReceiptRecord } from "@receiving/models/receipt";
 import { ReceiptsRepository, received, receiving } from "@receiving/repositories/receipts.repository";
@@ -12,10 +13,7 @@ import { jobActor, OperationJobs } from "@resilience/jobs";
 import type { z } from "zod";
 
 type Placement = z.infer<typeof putaway>;
-type Actor = { merchant: string; actor: string; warehouse?: string };
-type Location = { location: string; maxWeight: number; maxVolume: number };
-type Dimensions = { weight: number; volume: number };
-type Limits = Location & { skus: Record<string, Dimensions> };
+
 export interface ReceivingTransaction {
   once: Once;
   document(merchant: string, receipt: Receipt): Promise<ReceiptRecord | undefined>;
@@ -29,7 +27,7 @@ export interface Directory {
   products(merchant: string): Promise<Product[]>;
 }
 export interface Inventory {
-  returned(who: Actor, key: string, body: ReturnedStock, limits: Limits[]): Promise<OperationResult>;
+  returned(who: Actor, key: string, body: ReturnedStock, limits: StorageLimit[]): Promise<OperationResult>;
   receive(who: Actor, receiptId: string, receipt: Receipt): Promise<ReceiveResult>;
   putaway(
     who: Actor,
@@ -37,7 +35,7 @@ export interface Inventory {
     receiptId: string,
     warehouseId: string,
     placement: Placement,
-    limits: Limits[],
+    limits: StorageLimit[],
   ): Promise<PutawayResult>;
 }
 
@@ -46,10 +44,10 @@ export class ReceivingService {
   private readonly receiveJob;
   private readonly placementJob;
   constructor(
-    @Inject(OperationJobs) jobs: OperationJobs,
-    @Inject(ReceiptsRepository) private readonly store: ReceiptsRepository,
-    @Inject(InventoryClient) private readonly inventory: InventoryClient,
-    @Inject(DirectoryClient) private readonly directory: DirectoryClient,
+    jobs: OperationJobs,
+    private readonly store: ReceiptsRepository,
+    private readonly inventory: InventoryClient,
+    private readonly directory: DirectoryClient,
   ) {
     this.receiveJob = jobs.define(
       "receive",
@@ -77,7 +75,7 @@ export class ReceivingService {
         value: string;
         warehouse: string;
         body: Placement;
-        storage: Limits[];
+        storage: StorageLimit[];
       }) => {
         const result = await this.inventory.putaway(who, key, value, warehouse, body, storage);
         return async (tx) => {

@@ -1,8 +1,10 @@
 import { deadline } from "@resilience/policy";
 import "reflect-metadata";
-import { database, migrate } from "@configuration/database";
+import { type DatabaseOptions, database, migrate } from "@configuration/database";
 import { Failure } from "@configuration/errors";
+import { issuer } from "@configuration/keycloak";
 import { RuntimeModule } from "@configuration/runtime.module";
+import { webClient } from "@contracts/access";
 import { connectKafka } from "@messaging/kafka";
 import type { INestApplication, Type } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
@@ -10,18 +12,22 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { httpDuration, log, logger, telemetry } from "@observability";
 import { context, isSpanContextValid, propagation, SpanStatusCode, trace } from "@opentelemetry/api";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import { type FastifyReply, type FastifyRequest, LogController } from "fastify";
 
-type Options = { migrations?: string; kafkaGroup?: string };
+type Options = { database?: DatabaseOptions & { directory: string }; kafkaGroup?: string };
 export async function bootstrap(name: string, appModule: Type, options: Options = {}) {
   const sdk = telemetry(name);
-  const db = options.migrations ? database() : undefined;
+  const db = options.database ? database(options.database) : undefined;
   try {
     if (!process.env.INTERNAL_TOKEN) throw Error("INTERNAL_TOKEN is required");
-    if (db && options.migrations) await migrate(db, options.migrations);
+    issuer();
+    if (db && options.database) {
+      await db.initialize();
+      await migrate(db, options.database.directory);
+    }
     const app = await NestFactory.create<NestFastifyApplication>(
       RuntimeModule.register(name, appModule, db),
-      new FastifyAdapter({ loggerInstance: logger, disableRequestLogging: true }),
+      new FastifyAdapter({ loggerInstance: logger, logController: new LogController({ disableRequestLogging: true }) }),
       { logger: false, abortOnError: false },
     );
     const stopKafka = options.kafkaGroup ? connectKafka(app, options.kafkaGroup) : undefined;
@@ -32,7 +38,23 @@ export async function bootstrap(name: string, appModule: Type, options: Options 
       .addBearerAuth()
       .addSecurityRequirements("bearer")
       .build();
-    if (name !== "api-gateway")
+    if (name === "api-gateway") {
+      SwaggerModule.setup(
+        "docs",
+        app,
+        { ...document, paths: {} },
+        {
+          raw: false,
+          swaggerUrl: "/docs-json",
+          swaggerOptions: {
+            spec: null,
+            validatorUrl: null,
+            oauth2RedirectUrl: `${process.env.GATEWAY_ORIGIN ?? "http://127.0.0.1:3000"}/docs/oauth2-redirect.html`,
+            initOAuth: { clientId: webClient, usePkceWithAuthorizationCodeGrant: true, scopes: ["openid"] },
+          },
+        },
+      );
+    } else {
       SwaggerModule.setup(
         "docs",
         app,
@@ -43,12 +65,13 @@ export async function bootstrap(name: string, appModule: Type, options: Options 
         },
         { ui: false },
       );
+    }
     await app.listen(Number(process.env.PORT ?? 3000), "0.0.0.0");
     const stop = async () => {
       try {
         await stopKafka?.();
         await app.close();
-        await db?.destroy();
+        if (db?.isInitialized) await db.destroy();
         await sdk.shutdown();
       } catch (error) {
         log("error", "shutdown failed", { error: String(error) });
@@ -60,7 +83,7 @@ export async function bootstrap(name: string, appModule: Type, options: Options 
     log("info", "service listening", { service: name });
   } catch (error) {
     log("error", "startup failed", { service: name, error: String(error) });
-    await db?.destroy();
+    if (db?.isInitialized) await db.destroy();
     await sdk.shutdown();
     process.exit(1);
   }
@@ -122,6 +145,7 @@ function configure(app: INestApplication, name: string) {
             : error instanceof Error && "getStatus" in error && typeof error.getStatus === "function"
               ? Number(error.getStatus())
               : 500;
+      if (status === 401) reply.header("WWW-Authenticate", "Bearer");
       if (status >= 500) log("error", "request failed", { error: String(error) });
       if (error instanceof Failure && error.retryAfterMs)
         reply.header("Retry-After", Math.ceil(error.retryAfterMs / 1000));

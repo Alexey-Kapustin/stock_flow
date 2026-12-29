@@ -1,30 +1,39 @@
-import { auth, Command, internalAuth, key, parse } from "@configuration/http";
-import { dispatch, id } from "@contracts";
+import { CurrentUser, IdempotencyKey, type Identity, InternalActor } from "@configuration/auth";
+import { Command, CommandBody, IdPipe, type Input } from "@configuration/validation";
+import { dispatch } from "@contracts";
+import type { Actor } from "@contracts/documents";
 import { tracking } from "@contracts/network";
-import { Controller, Get, Inject, Param, Post, Req } from "@nestjs/common";
+import { Controller, Get, Param, Post } from "@nestjs/common";
 import { ShippingService } from "@shipping/services/shipping.service";
-import type { FastifyRequest } from "fastify";
 
 @Controller()
 export class ShipmentsController {
-  constructor(@Inject(ShippingService) private readonly shipping: ShippingService) {}
+  constructor(private readonly shipping: ShippingService) {}
   @Get("internal/shipments/:id")
-  internal(@Req() req: FastifyRequest, @Param("id") value: string) {
-    return this.shipping.get(internalAuth(req), parse(id, value));
+  internal(@InternalActor() who: Actor, @Param("id", IdPipe) value: string) {
+    return this.shipping.get(who, value);
   }
   @Get("v1/shipments/:id")
-  get(@Req() req: FastifyRequest, @Param("id") value: string) {
-    return this.shipping.get(auth(req), parse(id, value));
+  get(@CurrentUser() who: Identity, @Param("id", IdPipe) value: string) {
+    return this.shipping.get(who, value);
   }
   @Post("v1/shipments/:id/dispatch")
   @Command(dispatch)
-  dispatch(@Req() req: FastifyRequest, @Param("id") value: string) {
-    parse(dispatch, req.body);
-    return this.shipping.dispatch(auth(req, "packer", "supervisor"), parse(id, value), key(req));
+  dispatch(
+    @CurrentUser("packer", "supervisor") who: Identity,
+    @Param("id", IdPipe) value: string,
+    @IdempotencyKey() key: string,
+  ) {
+    return this.shipping.dispatch(who, value, key);
   }
   @Post("v1/shipments/:id/tracking")
   @Command(tracking)
-  track(@Req() req: FastifyRequest, @Param("id") value: string) {
-    return this.shipping.track(auth(req, "supervisor"), parse(id, value), key(req), parse(tracking, req.body));
+  track(
+    @CurrentUser("supervisor") who: Identity,
+    @Param("id", IdPipe) value: string,
+    @IdempotencyKey() key: string,
+    @CommandBody() body: Input<typeof tracking>,
+  ) {
+    return this.shipping.track(who, value, key, body);
   }
 }

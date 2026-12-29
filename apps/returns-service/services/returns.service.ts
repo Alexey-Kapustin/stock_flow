@@ -4,7 +4,7 @@ import { id } from "@contracts";
 import type { Actor } from "@contracts/documents";
 import { fingerprint } from "@contracts/fingerprint";
 import { type Decision, type ReturnedStock, type ReturnRequest, returnRequest, shipment } from "@contracts/network";
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { jobActor, OperationJobs } from "@resilience/jobs";
 import { ReturnsClient } from "@returns/clients/returns.client";
 import { returnedLines } from "@returns/models/return";
@@ -23,8 +23,8 @@ export class ReturnsService {
   private readonly quarantine;
   private readonly inspection;
   constructor(
-    @Inject(OperationJobs) jobs: OperationJobs,
-    @Inject(ReturnsClient) private readonly api: ReturnsClient,
+    jobs: OperationJobs,
+    private readonly api: ReturnsClient,
   ) {
     const move = async ({ who, doc, action }: { who: Actor; doc: Document; action: ReturnedStock["action"] }) => {
       const { returnId, orderId, warehouseId } = doc;

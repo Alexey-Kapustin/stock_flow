@@ -1,11 +1,13 @@
 import { httpFetch, serviceUrl } from "@configuration/http";
-import { warehouseId } from "@contracts";
+import { type Role, warehouseId } from "@contracts";
 import type { JsonObject } from "@contracts/json";
+import type { Tenant } from "@testing/accounts";
+import { token } from "@testing/token";
+import { from, lastValueFrom, mergeMap, toArray } from "rxjs";
 
 export type Service = "warehouse" | "inventory" | "orders" | "fulfillment" | "gateway";
-export type Role = "merchant" | "receiver" | "picker" | "packer" | "supervisor";
-export type Tenant = "M-01" | "M-02";
-export const token = (merchant: Tenant, role: Role) => `stockflow-${merchant.toLowerCase()}-${role}`;
+
+export type { Role, Tenant };
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -20,9 +22,7 @@ export function client(merchant: Tenant = "M-01", warehouse = warehouseId) {
     const response = await httpFetch(serviceUrl(target) + path, {
       method: command ? "POST" : "GET",
       headers: {
-        authorization:
-          `Bearer ${token(merchant, role)}` +
-          (role !== "merchant" && warehouse !== warehouseId ? `-${warehouse.toLowerCase()}` : ""),
+        authorization: `Bearer ${await token(merchant, role, warehouse)}`,
         ...(command ? { "content-type": "application/json", "idempotency-key": command.key } : {}),
       },
       body: command ? JSON.stringify(command.body) : undefined,
@@ -54,4 +54,22 @@ export async function until<T>(check: () => Promise<T | undefined>, description:
     await Bun.sleep(125);
   } while (Date.now() < end);
   throw Error(`Timed out waiting for ${description}`);
+}
+
+export async function optionalResource<T>(read: () => Promise<T>) {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+
+export function untilAvailable<T>(read: () => Promise<T>, description: string) {
+  return until(() => optionalResource(read), description);
+}
+
+export function mapConcurrent<T, R>(items: readonly T[], concurrency: number, work: (item: T) => Promise<R>) {
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw Error("Invalid concurrency");
+  return lastValueFrom(from(items).pipe(mergeMap(work, concurrency), toArray()));
 }

@@ -1,23 +1,23 @@
-import { auth, Command, key, parse } from "@configuration/http";
-import { id, pack } from "@contracts";
-import { Controller, Inject, Param, Post, Req } from "@nestjs/common";
+import { CurrentUser, IdempotencyKey, type Identity } from "@configuration/auth";
+import { Command, CommandBody, IdPipe, type Input } from "@configuration/validation";
+import { pack } from "@contracts";
+import { Controller, Param, Post } from "@nestjs/common";
 import { PackingService } from "@packing/services/packing.service";
-import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 
 const request = pack.extend({ measuredWeight: z.number().int().positive().optional() });
 
 @Controller("v1/shipments")
 export class PackingController {
-  constructor(@Inject(PackingService) private readonly packing: PackingService) {}
+  constructor(private readonly packing: PackingService) {}
   @Post(":id/pack")
   @Command(request)
-  pack(@Req() req: FastifyRequest, @Param("id") value: string) {
-    return this.packing.pack(
-      auth(req, "packer", "supervisor"),
-      parse(id, value),
-      key(req),
-      parse(request, req.body).measuredWeight,
-    );
+  pack(
+    @CurrentUser("packer", "supervisor") who: Identity,
+    @Param("id", IdPipe) value: string,
+    @IdempotencyKey() key: string,
+    @CommandBody() body: Input<typeof request>,
+  ) {
+    return this.packing.pack(who, value, key, body.measuredWeight);
   }
 }

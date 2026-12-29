@@ -5,7 +5,7 @@ import type { Reservation } from "@contracts";
 import type { Actor, DocumentTransaction } from "@contracts/documents";
 import { shipment as shipmentSchema, type Tracking } from "@contracts/network";
 import type { ShipmentResult } from "@contracts/responses";
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { advance, dispatched } from "@shipping/models/shipment";
 
 export async function recordDispatch(tx: DocumentTransaction, merchant: string, row: Reservation) {
@@ -19,8 +19,8 @@ export async function recordDispatch(tx: DocumentTransaction, merchant: string, 
 @Injectable()
 export class ShippingService {
   constructor(
-    @Inject(DocumentsRepository) private readonly store: DocumentsRepository,
-    @Inject(ShipmentClient) private readonly api: ShipmentClient,
+    private readonly store: DocumentsRepository,
+    private readonly api: ShipmentClient,
   ) {}
   async get(who: Actor, id: string): Promise<ShipmentResult> {
     const row = await this.store.read(who.merchant, id, shipmentSchema);

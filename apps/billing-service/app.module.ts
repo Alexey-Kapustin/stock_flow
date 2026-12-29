@@ -1,23 +1,37 @@
 import { LedgerClient } from "@billing/clients/billing.client";
 import { InvoicesController } from "@billing/controllers/invoices.controller";
+import { workflowSchema } from "@billing/migrations/1800000000000-workflows";
 import { InvoicesRepository } from "@billing/repositories/invoices.repository";
 import { BillingEventsService } from "@billing/services/events.service";
+import { InvoiceWorkflow } from "@billing/services/invoice.workflow";
 import { InvoicesService } from "@billing/services/invoices.service";
-import { EventHandler } from "@messaging/event-handler";
-import { EventsController } from "@messaging/events.controller";
-import { InboxService } from "@messaging/inbox.service";
-import { OutboxService } from "@messaging/outbox.service";
-import { Module } from "@nestjs/common";
+import type { Db } from "@configuration/database";
+import { DATABASE } from "@configuration/tokens";
+import { EventSubscriber } from "@messaging/event-subscriber";
+import { WorkflowStorage, WorkflowsModule } from "@nestjs/workflows";
+import { fromTypeOrm, PostgresWorkflowStore } from "@nestjs/workflows/postgres";
 
-@Module({
-  controllers: [InvoicesController, EventsController],
+@EventSubscriber(BillingEventsService, {
+  imports: [WorkflowsModule.forRoot({ worker: { concurrency: 4 } })],
+  controllers: [InvoicesController],
   providers: [
     LedgerClient,
     InvoicesRepository,
-    { provide: EventHandler, useClass: BillingEventsService },
     InvoicesService,
-    OutboxService,
-    InboxService,
+    InvoiceWorkflow,
+    {
+      provide: PostgresWorkflowStore,
+      inject: [DATABASE, WorkflowStorage],
+      useFactory: (db: Db, storage: WorkflowStorage) =>
+        new PostgresWorkflowStore(
+          {
+            executor: fromTypeOrm(db),
+            schema: workflowSchema,
+            migrate: false,
+          },
+          storage,
+        ),
+    },
   ],
 })
 export class AppModule {}

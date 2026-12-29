@@ -1,14 +1,15 @@
 import { AllocationService } from "@allocation/services/planner.service";
-import { internalAuth, parse } from "@configuration/http";
+import { InternalActor } from "@configuration/auth";
+import { CommandBody, type Input } from "@configuration/validation";
 import { allocationRequest } from "@contracts";
-import { Controller, Inject, Post, Req } from "@nestjs/common";
-import type { FastifyRequest } from "fastify";
+import type { Actor } from "@contracts/documents";
+import { Controller, Post } from "@nestjs/common";
 
 @Controller("internal/plans")
 export class PlansController {
-  constructor(@Inject(AllocationService) private readonly planner: AllocationService) {}
+  constructor(private readonly planner: AllocationService) {}
   @Post()
-  create(@Req() req: FastifyRequest) {
-    return this.planner.plan(internalAuth(req).merchant, parse(allocationRequest, req.body));
+  create(@InternalActor() who: Actor, @CommandBody(allocationRequest) body: Input<typeof allocationRequest>) {
+    return this.planner.plan(who.merchant, body);
   }
 }

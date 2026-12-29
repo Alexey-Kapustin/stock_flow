@@ -1,105 +1,102 @@
 #!/usr/bin/env bun
-import { parseArgs } from "node:util";
 import { database } from "@configuration/database";
-import { pickingTaskId } from "@contracts";
+import { pickingTaskId, type Role, roles } from "@contracts";
 import { replay } from "@messaging";
 import { load, simulate } from "@simulator";
 import { partialReturn } from "@simulator/network";
 import { compete } from "@simulator/replan";
-import { ApiError, client, type Tenant } from "@testing/client";
+import { client, optionalResource, type Tenant } from "@testing/client";
+import { token } from "@testing/token";
+import { Command, Option } from "commander";
 
-const { values, positionals } = parseArgs({
-  args: Bun.argv.slice(2),
-  allowPositionals: true,
-  options: {
-    scenario: { type: "string", default: "single-order" },
-    seed: { type: "string", default: "1042" },
-    warehouse: { type: "string" },
-    merchant: { type: "string", default: "M-01" },
-    orders: { type: "string", default: "100" },
-    concurrency: { type: "string", default: "16" },
-    help: { type: "boolean" },
-  },
-});
+const program = new Command()
+  .name("stockflow")
+  .addOption(new Option("--merchant <id>").choices(["M-01", "M-02"]).default("M-01"))
+  .showHelpAfterError();
+const api = () => client(program.opts<{ merchant: Tenant }>().merchant);
+const print = (value: unknown) => console.log(JSON.stringify(value, null, 2));
 
-async function main() {
-  const [command, subcommand, value] = positionals;
-  if (values.help || !command) {
-    console.log(`stockflow simulate --scenario single-order|lost-scan-response|partial-return|split-order-replan|load --seed 1042
-stockflow warehouse status WH-MSK-01 [--merchant M-01]
-stockflow order trace <order-id> [--merchant M-01]
-stockflow inventory reconcile --warehouse WH-MSK-01 [--merchant M-01]
-stockflow event replay <event-id>`);
-    return;
-  }
-  if (values.merchant !== "M-01" && values.merchant !== "M-02") throw Error("Unknown demo merchant");
-  const api = client(values.merchant as Tenant);
-  switch (command) {
-    case "simulate": {
-      const seed = Number(values.seed);
-      if (values.scenario === "split-order-replan") return compete(seed);
-      if (values.scenario === "partial-return") return partialReturn(seed);
-      if (values.scenario === "load") return load(seed, Number(values.orders), Number(values.concurrency));
-      if (values.scenario !== "single-order" && values.scenario !== "lost-scan-response")
-        throw Error("Unknown scenario");
-      return simulate(values.scenario, seed);
+program
+  .command("auth")
+  .command("token")
+  .description("Print a short-lived access token for a local demo account")
+  .addOption(new Option("--role <role>").choices(roles.options).default("merchant"))
+  .option("--warehouse <warehouse-id>")
+  .action(async ({ role, warehouse }: { role: Role; warehouse?: string }) => {
+    console.log(await token(program.opts<{ merchant: Tenant }>().merchant, role, warehouse));
+  });
+
+const scenarios = ["single-order", "lost-scan-response", "partial-return", "split-order-replan", "load"] as const;
+type Simulation = { scenario: (typeof scenarios)[number]; seed: number; orders: number; concurrency: number };
+
+program
+  .command("simulate")
+  .addOption(new Option("--scenario <name>").choices(scenarios).default("single-order"))
+  .option("--seed <number>", "random seed", Number, 1042)
+  .option("--orders <number>", "load test size", Number, 100)
+  .option("--concurrency <number>", "parallel orders", Number, 16)
+  .action(async ({ scenario, seed, orders, concurrency }: Simulation) => {
+    if (scenario === "split-order-replan") print(await compete(seed));
+    else if (scenario === "partial-return") print(await partialReturn(seed));
+    else if (scenario === "load") print(await load(seed, orders, concurrency));
+    else print(await simulate(scenario, seed));
+  });
+
+program
+  .command("warehouse")
+  .command("status <warehouse-id>")
+  .action(async (id: string) => {
+    const warehouse = encodeURIComponent(id);
+    print({
+      warehouse: await api().get("warehouse", `/v1/warehouses/${warehouse}`),
+      inventory: await api().get("inventory", `/v1/inventory?warehouseId=${warehouse}`),
+    });
+  });
+
+program
+  .command("order")
+  .command("trace <order-id>")
+  .action(async (id: string) => {
+    const orderId = encodeURIComponent(id);
+    const tenant = api();
+    const order = await tenant.get<{ shipments: { taskId: string }[] }>("orders", `/v1/orders/${orderId}`);
+    const movements = await tenant.get("inventory", `/v1/movements?orderId=${orderId}`);
+    const ids = order.shipments.length ? order.shipments.map((s) => s.taskId) : [pickingTaskId(id)];
+    const tasks = await Promise.all(
+      ids.map((taskId) => optionalResource(() => tenant.get("fulfillment", `/v1/tasks/${encodeURIComponent(taskId)}`))),
+    );
+    print({ order, tasks, movements });
+  });
+
+program
+  .command("inventory")
+  .command("reconcile")
+  .requiredOption("--warehouse <warehouse-id>")
+  .action(async ({ warehouse }: { warehouse: string }) => {
+    const result = await api().get<{ consistent: boolean }>(
+      "inventory",
+      `/v1/inventory/reconcile?warehouseId=${encodeURIComponent(warehouse)}`,
+    );
+    if (!result.consistent) process.exitCode = 1;
+    print(result);
+  });
+
+program
+  .command("event")
+  .command("replay <event-id>")
+  .action(async (eventId: string) => {
+    const db = await database().initialize();
+    try {
+      if (!(await replay(db, eventId))) throw Error("No replayable event with this ID");
+      print({ eventId, replayQueued: true });
+    } finally {
+      await db.destroy();
     }
-    case "warehouse":
-      if (subcommand === "status" && value)
-        return {
-          warehouse: await api.get("warehouse", `/v1/warehouses/${encodeURIComponent(value)}`),
-          inventory: await api.get("inventory", `/v1/inventory?warehouseId=${encodeURIComponent(value)}`),
-        };
-      break;
-    case "order":
-      if (subcommand === "trace" && value) {
-        const order = await api.get<{ shipments: { taskId: string }[] }>(
-          "orders",
-          `/v1/orders/${encodeURIComponent(value)}`,
-        );
-        const movements = await api.get("inventory", `/v1/movements?orderId=${encodeURIComponent(value)}`);
-        const ids = order.shipments.length ? order.shipments.map((s) => s.taskId) : [pickingTaskId(value)];
-        const tasks = await Promise.all(
-          ids.map(async (id) => {
-            try {
-              return await api.get("fulfillment", `/v1/tasks/${encodeURIComponent(id)}`);
-            } catch (error) {
-              if (!(error instanceof ApiError && error.status === 404)) throw error;
-              return null;
-            }
-          }),
-        );
-        return { order, tasks, movements };
-      }
-      break;
-    case "inventory":
-      if (subcommand === "reconcile" && values.warehouse) {
-        const result = await api.get<{ consistent: boolean }>(
-          "inventory",
-          `/v1/inventory/reconcile?warehouseId=${encodeURIComponent(values.warehouse)}`,
-        );
-        if (!result.consistent) process.exitCode = 1;
-        return result;
-      }
-      break;
-    case "event":
-      if (subcommand === "replay" && value) {
-        const db = database();
-        try {
-          if (!(await replay(db, value))) throw Error("No replayable event with this ID");
-          return { eventId: value, replayQueued: true };
-        } finally {
-          await db.destroy();
-        }
-      }
-      break;
-  }
-  throw Error("Unknown command or missing arguments. Use --help.");
-}
+  });
 
 try {
-  const result = await main();
-  if (result) console.log(JSON.stringify(result, null, 2));
+  if (Bun.argv.length === 2) program.outputHelp();
+  else await program.parseAsync(Bun.argv);
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import type { Db } from "@configuration/database";
 import { OrdersRepository } from "@order/repositories/orders.repository";
 import { processBatch } from "@order/services/coordinator";
-import { sql } from "kysely";
 
 export async function verifyOrderJobs(db: Db) {
   const orders = new OrdersRepository(db);
@@ -26,8 +25,7 @@ export async function verifyOrderJobs(db: Db) {
   assert.ok(late && failed);
   assert.deepEqual((await orders.detail("M", late.orderId))?.items, items);
 
-
-  await sql`update reserve_jobs set next_attempt=now() where lease is not null`.execute(db);
+  await db.sql`update reserve_jobs set next_attempt=now() where lease is not null`;
   const unexpected = () => {
     throw Error("Unexpected command");
   };
@@ -38,7 +36,7 @@ export async function verifyOrderJobs(db: Db) {
       async propose(job) {
         if (job.orderId === failed.orderId) throw Error("timeout");
         if (job.orderId === late.orderId) {
-          await sql`update reserve_jobs set next_attempt=now() where order_id=${job.orderId}`.execute(db);
+          await db.sql`update reserve_jobs set next_attempt=now() where order_id=${job.orderId}`;
           const [replacement] = await orders.claimJobs(1);
           assert.equal(replacement?.orderId, job.orderId);
         }
@@ -54,13 +52,13 @@ export async function verifyOrderJobs(db: Db) {
   assert.deepEqual(errors, [failed.orderId]);
   for (const job of others) assert.equal((await orders.detail("M", job.orderId))?.status, "REJECTED");
   assert.equal((await orders.detail("M", late.orderId))?.status, "PENDING");
-  const pending = await sql<{ order_id: string; attempts: number; lease: string | null }>`
+  const pending = await db.sql<{ order_id: string; attempts: number; lease: string | null }[]>`
     select order_id, attempts, lease from reserve_jobs where order_id in (${late.orderId}, ${failed.orderId})
-  `.execute(db);
-  assert.equal(pending.rows.length, 2);
-  assert.ok(pending.rows.find((row) => row.order_id === late.orderId)?.lease);
+  `;
+  assert.equal(pending.length, 2);
+  assert.ok(pending.find((row) => row.order_id === late.orderId)?.lease);
   assert.deepEqual(
-    pending.rows.find((row) => row.order_id === failed.orderId),
+    pending.find((row) => row.order_id === failed.orderId),
     {
       order_id: failed.orderId,
       attempts: 1,

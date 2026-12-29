@@ -1,7 +1,8 @@
 import { missing } from "@configuration/errors";
 
 const routes = {
-  me: "identity",
+  me: "auth",
+  auth: "auth",
   products: "catalog",
   warehouses: "warehouse",
   transfers: "warehouse",

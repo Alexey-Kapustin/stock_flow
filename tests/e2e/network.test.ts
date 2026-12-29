@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { partialReturn } from "@simulator/network";
-import { ApiError, client, until } from "@testing/client";
+import { client, until, untilAvailable } from "@testing/client";
 
 test("split order, offline scans, partial delivery, return and invoice through gateway", async () => {
   const result = await partialReturn(Date.now(), tmpdir());
@@ -61,15 +61,13 @@ test("20 units dispatched, 18 received, 2 still in transit", async () => {
   const stock = rows.filter((r) => r.lot === lot);
   expect(stock.reduce((sum, r) => sum + r.quantity, 0)).toBe(20);
   expect(stock.find((r) => r.state === "IN_TRANSIT")?.quantity).toBe(2);
-  await until(async () => {
-    try {
-      return await b.post("gateway", `/v1/receipts/${arrival.receiptId}/putaway`, "receiver", lot + "-place", {
+  await untilAvailable(
+    () =>
+      b.post("gateway", `/v1/receipts/${arrival.receiptId}/putaway`, "receiver", lot + "-place", {
         items: [{ ...line, quantity: 18 }],
-      });
-    } catch (error) {
-      if (!(error instanceof ApiError && error.status === 404)) throw error;
-    }
-  }, "transfer receipt");
+      }),
+    "transfer receipt",
+  );
 }, 15000);
 
 test("offline cancellation holds disputed units until recount", async () => {
@@ -91,16 +89,14 @@ test("offline cancellation holds disputed units until recount", async () => {
     items: [{ sku: item.sku, quantity: 1 }],
   });
   const path = "/v1/tasks/TSK-" + orderId;
-  const task = await until(async () => {
-    try {
-      return await staff.post<import("@contracts").Reservation>("gateway", path + "/claim", "picker", lot, {
+  const task = await untilAvailable(
+    () =>
+      staff.post<import("@contracts").Reservation>("gateway", path + "/claim", "picker", lot, {
         tote: lot,
         offline: true,
-      });
-    } catch (error) {
-      if (!(error instanceof ApiError && error.status === 404)) throw error;
-    }
-  }, "offline claim");
+      }),
+    "offline claim",
+  );
   expect(await staff.get("gateway", path + "/route", "picker")).toMatchObject({
     stops: ["START", "B-01-01-01", "DOCK-2"],
   });

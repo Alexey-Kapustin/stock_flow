@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Reservation } from "@contracts";
-import { ApiError, client, until } from "@testing/client";
+import { client, until, untilAvailable } from "@testing/client";
 
 type Part = { taskId: string; shipmentId: string; warehouseId: string; status: string };
 type Order = { status: string; planId: string; shipments: Part[] };
@@ -53,14 +53,10 @@ export async function partialReturn(seed: number, directory = "runs") {
       const key = prefix + "-" + index;
       const task = "/v1/tasks/" + part.taskId;
       const shipment = "/v1/shipments/" + part.shipmentId;
-      const claimed = await until(async () => {
-        try {
-          return await staff.post<Reservation>("gateway", task + "/claim", "picker", key, { tote: key });
-        } catch (error) {
-          if (error instanceof ApiError && error.status === 404) return;
-          throw error;
-        }
-      }, "task ready");
+      const claimed = await untilAvailable(
+        () => staff.post<Reservation>("gateway", task + "/claim", "picker", key, { tote: key }),
+        "task ready",
+      );
       const scans = claimed.lines.map((l, i) => ({
         sequence: i + 1,
         scanId: key + "-" + i,
@@ -104,14 +100,9 @@ export async function partialReturn(seed: number, directory = "runs") {
     });
     actions.push("restocked " + returnId);
     const invoicePath = "/v1/invoices/" + orderId;
-    await until(async () => {
-      try {
-        const bill = await api.get<Invoice>("gateway", invoicePath + "/lines");
-        return (bill.consistent && bill.lines.some((l) => l.kind === "RESTOCK")) || undefined;
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 404) return;
-        throw error;
-      }
+    await untilAvailable(async () => {
+      const bill = await api.get<Invoice>("gateway", invoicePath + "/lines");
+      return (bill.consistent && bill.lines.some((l) => l.kind === "RESTOCK")) || undefined;
     }, "invoice reconciliation");
     const invoice = await api.post<Invoice>("gateway", invoicePath + "/close", "merchant", prefix, {});
     for (const part of order.shipments) {

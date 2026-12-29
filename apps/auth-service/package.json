@@ -1,5 +1,5 @@
 {
-  "name": "@stockflow/identity-service",
+  "name": "@stockflow/auth-service",
   "version": "0.1.0",
   "private": true
 }

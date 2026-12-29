@@ -1,11 +1,12 @@
 import type { AllocationRequest, NewEvent, OrderStatus, PlanCommand, Reservation, ReserveCommand } from "@contracts";
+import type { Actor } from "@contracts/documents";
 import type { Once } from "@contracts/json";
 import type { AllocationResult, PlanResult, ReserveResult } from "@contracts/responses";
 import type { OrderInput } from "@order/models/order";
 import type { Allocation, Progress } from "@order/models/plan";
 import type { OrderState } from "@order/models/transitions";
 
-export type Actor = { merchant: string; actor: string; warehouse?: string };
+export type { Actor };
 export type Row = OrderState & { created_at: Date };
 export type Job = {
   orderId: string;

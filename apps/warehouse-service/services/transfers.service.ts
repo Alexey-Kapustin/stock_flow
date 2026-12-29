@@ -6,7 +6,7 @@ import type { Actor } from "@contracts/documents";
 import { fingerprint } from "@contracts/fingerprint";
 import { type Transfer, type TransferCommand, transfer } from "@contracts/network";
 import { operationResult } from "@contracts/responses";
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { jobActor, OperationJobs } from "@resilience/jobs";
 import { WarehousesService } from "@warehouse/services/warehouses.service";
 import { z } from "zod";
@@ -23,8 +23,8 @@ export class TransfersService {
   private readonly sendJob;
   private readonly arrivalJob;
   constructor(
-    @Inject(OperationJobs) jobs: OperationJobs,
-    @Inject(WarehousesService) private readonly warehouses: WarehousesService,
+    jobs: OperationJobs,
+    private readonly warehouses: WarehousesService,
   ) {
     const move = async ({ who, key, command, document }: Movement) => {
       await internal(operationResult, "inventory", "/internal/transfers", who.merchant, who.actor, {

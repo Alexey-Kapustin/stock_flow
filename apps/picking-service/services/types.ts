@@ -1,8 +1,10 @@
 import type { FulfillmentAction, NewEvent, Reservation, ReservationState } from "@contracts";
+import type { Actor } from "@contracts/documents";
 import type { Once } from "@contracts/json";
 import type { Sync } from "@contracts/network";
 import type { Task } from "@picking/models/task";
-export type Actor = { merchant: string; actor: string; warehouse?: string };
+
+export type { Actor };
 export type TaskKind = "task" | "shipment";
 export type Inventory = (who: Actor, orderId: string, action: FulfillmentAction, key: string) => Promise<Reservation>;
 

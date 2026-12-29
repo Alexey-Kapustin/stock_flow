@@ -1,26 +1,29 @@
-import { auth, Command, key, parse } from "@configuration/http";
-import { id } from "@contracts";
+import { CurrentUser, IdempotencyKey, type Identity } from "@configuration/auth";
+import { Command, CommandBody, IdPipe, type Input } from "@configuration/validation";
 import { arrival, transfer } from "@contracts/network";
-import { Controller, Inject, Param, Post, Req } from "@nestjs/common";
+import { Controller, Param, Post } from "@nestjs/common";
 import { TransfersService } from "@warehouse/services/transfers.service";
-import type { FastifyRequest } from "fastify";
 
 @Controller("v1/transfers")
 export class TransfersController {
-  constructor(@Inject(TransfersService) private readonly transfers: TransfersService) {}
+  constructor(private readonly transfers: TransfersService) {}
   @Post()
   @Command(transfer)
-  send(@Req() req: FastifyRequest) {
-    return this.transfers.send(auth(req, "supervisor"), key(req), parse(transfer, req.body));
+  send(
+    @CurrentUser("supervisor") who: Identity,
+    @IdempotencyKey() key: string,
+    @CommandBody() body: Input<typeof transfer>,
+  ) {
+    return this.transfers.send(who, key, body);
   }
   @Post(":id/receive")
   @Command(arrival)
-  receive(@Req() req: FastifyRequest, @Param("id") value: string) {
-    return this.transfers.receive(
-      auth(req, "receiver", "supervisor"),
-      key(req),
-      parse(id, value),
-      parse(arrival, req.body).quantity,
-    );
+  receive(
+    @CurrentUser("receiver", "supervisor") who: Identity,
+    @Param("id", IdPipe) value: string,
+    @IdempotencyKey() key: string,
+    @CommandBody() body: Input<typeof arrival>,
+  ) {
+    return this.transfers.receive(who, key, value, body.quantity);
   }
 }

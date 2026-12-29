@@ -1,11 +1,8 @@
 import { conflict } from "@configuration/errors";
+import type { StorageLimit } from "@contracts/network";
 import type { InventoryTransaction, Item } from "@inventory/services/types";
-export type StorageLimit = {
-  location: string;
-  maxWeight: number;
-  maxVolume: number;
-  skus: Record<string, { weight: number; volume: number }>;
-};
+
+export type { StorageLimit };
 export async function checkCapacity(
   tx: InventoryTransaction,
   warehouse: string,

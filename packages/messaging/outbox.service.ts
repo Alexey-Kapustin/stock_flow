@@ -6,7 +6,6 @@ import { Inject, Injectable } from "@nestjs/common";
 import { outboxAge, stateSize } from "@observability";
 import { BackgroundWorker, task } from "@resilience/worker";
 import { Kafka, logLevel, Partitioners, type Producer } from "kafkajs";
-import { sql } from "kysely";
 
 @Injectable()
 export class OutboxService extends BackgroundWorker {
@@ -56,11 +55,11 @@ export class OutboxService extends BackgroundWorker {
     });
     const metrics = task("outbox metrics", 2000, async () => {
       const row = requiredRow(
-        await sql<{ count: string; oldest: number; dlq: string; deferred: string }>`
+        await db.sql<{ count: string; oldest: number; dlq: string; deferred: string }[]>`
       select count(*) as count, coalesce(extract(epoch from (clock_timestamp() - min(created_at))), 0)::float8 as oldest,
         (select count(*) from deferred_events) as deferred,(select count(*) from dead_letters where replayed_at is null) as dlq
       from outbox where published_at is null
-    `.execute(db),
+    `,
       );
       stateSize.set({ state: "outbox_pending" }, Number(row.count));
       stateSize.set({ state: "dead_letters" }, Number(row.dlq));

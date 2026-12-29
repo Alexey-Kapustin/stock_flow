@@ -3,7 +3,7 @@ import type { InvoiceLine } from "@billing/models/tariff";
 import { charge, reconcile } from "@billing/models/tariff";
 import { InvoicesRepository } from "@billing/repositories/invoices.repository";
 import { conflict, missing } from "@configuration/errors";
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 
 export type Invoice = {
   invoiceId: string;
@@ -21,8 +21,8 @@ export interface Store {
 @Injectable()
 export class InvoicesService {
   constructor(
-    @Inject(InvoicesRepository) private readonly store: InvoicesRepository,
-    @Inject(LedgerClient) private readonly ledger: LedgerClient,
+    private readonly store: InvoicesRepository,
+    private readonly ledger: LedgerClient,
   ) {}
   async repair(merchant: string, id: string) {
     const operations = await this.ledger.operations(merchant, id);

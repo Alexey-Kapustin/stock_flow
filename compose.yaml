@@ -3,7 +3,7 @@ x-service: &service
   build:
     context: .
     dockerfile: infrastructure/docker/Dockerfile
-  image: stockflow-local
+  image: ${STOCKFLOW_IMAGE:-stockflow-local}
   init: true
   depends_on:
     postgres: { condition: service_healthy }
@@ -21,7 +21,7 @@ x-env: &env
   INVENTORY_URL: http://inventory-service:3000
   ORDERS_URL: http://order-service:3000
   FULFILLMENT_URL: http://picking-service:3000
-  IDENTITY_URL: http://identity-service:3000
+  AUTH_URL: http://auth-service:3000
   CATALOG_URL: http://catalog-service:3000
   RECEIVING_URL: http://receiving-service:3000
   ALLOCATION_URL: http://allocation-service:3000
@@ -32,10 +32,47 @@ x-env: &env
   ANALYTICS_URL: http://analytics-service:3000
   OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
   INTERNAL_TOKEN: ${INTERNAL_TOKEN:-stockflow-local-internal}
-  DEMO_CREDENTIALS: "true"
+  KEYCLOAK_ISSUER: http://127.0.0.1:${KEYCLOAK_PORT:-8080}/realms/stockflow
+  KEYCLOAK_INTERNAL_ISSUER: http://keycloak:8080/realms/stockflow
   RESERVATION_TTL_SECONDS: ${RESERVATION_TTL_SECONDS:-900}
 
 services:
+  keycloak:
+    build:
+      context: .
+      dockerfile: infrastructure/keycloak/Dockerfile
+    command: ["start-dev", "--import-realm"]
+    mem_limit: 768m
+    depends_on:
+      provision: { condition: service_completed_successfully }
+    environment:
+      JAVA_OPTS_KC_HEAP: "-Xms96m -Xmx320m"
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres/stockflow
+      KC_DB_SCHEMA: keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak-local
+      KC_DB_POOL_MAX_SIZE: 15
+      KC_HOSTNAME: http://127.0.0.1:${KEYCLOAK_PORT:-8080}
+      GATEWAY_ORIGIN: http://127.0.0.1:${GATEWAY_PORT:-3000}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-stockflow-local}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8080}:8080"
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /realms/stockflow/.well-known/openid-configuration HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+          read -r status <&3
+          [[ "$$status" == *" 200 "* ]]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
   postgres:
     image: postgres:17-alpine
     command: ["postgres", "-c", "max_connections=250"]
@@ -114,11 +151,13 @@ services:
       SERVICE: picking-service
       DATABASE_URL: postgres://fulfillment:fulfillment-local@postgres/stockflow
 
-  identity-service:
+  auth-service:
     <<: *service
+    depends_on:
+      keycloak: { condition: service_healthy }
     environment:
       <<: *env
-      SERVICE: identity-service
+      SERVICE: auth-service
 
   catalog-service:
     <<: *service
@@ -180,6 +219,7 @@ services:
     environment:
       <<: *env
       SERVICE: api-gateway
+      GATEWAY_ORIGIN: http://127.0.0.1:${GATEWAY_PORT:-3000}
 
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-3000}:3000"

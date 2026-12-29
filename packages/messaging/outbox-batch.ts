@@ -1,7 +1,6 @@
 import { type Db, requiredRow } from "@configuration/database";
 import { eventCount, span } from "@observability";
 import type { Message, Producer } from "kafkajs";
-import { sql } from "kysely";
 
 type OutboxRow = {
   position: string;
@@ -31,25 +30,25 @@ function collectBatch(rows: OutboxRow[]) {
 }
 
 export async function publishBatch(db: Db, producer: Pick<Producer, "sendBatch">) {
-  const count = await db.transaction().execute(async (tx) => {
+  const count = await db.transaction(async (tx) => {
     const { locked } = requiredRow(
-      await sql<{ locked: boolean }>`
+      await tx.sql<{ locked: boolean }[]>`
       select pg_try_advisory_xact_lock(hashtext(current_schema()), 109) as locked
-    `.execute(tx),
+    `,
     );
     if (!locked) return 0;
 
-    const { rows } = await sql<OutboxRow>`
+    const rows = await tx.sql<OutboxRow[]>`
       select position, topic, message_key, payload::text as payload, headers from outbox
       where published_at is null order by position limit ${maxEvents}
-    `.execute(tx);
+    `;
     if (!rows.length) return 0;
 
     const { positions, topicMessages } = collectBatch(rows);
     await span("kafka.publish", () => producer.sendBatch({ acks: -1, topicMessages }));
-    await sql`
+    await tx.sql`
       update outbox set published_at = clock_timestamp() where position = any(${positions}::bigint[])
-    `.execute(tx);
+    `;
     return positions.length;
   });
   if (count) eventCount.inc({ operation: "publish", outcome: "success" }, count);

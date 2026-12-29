@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pickingTaskId, type Reservation, shipmentId, warehouseId } from "@contracts";
 import { type Balance, type Movement, simulate } from "@simulator";
-import { ApiError, client, type Tenant, until } from "@testing/client";
+import { client, mapConcurrent, type Tenant, until, untilAvailable } from "@testing/client";
 
 const run = `e2e-${Date.now()}`;
 const bin = "B-01-01-01";
@@ -40,14 +40,7 @@ const placed = async (
   });
 };
 const task = (orderId: string) =>
-  until(async () => {
-    try {
-      return await api.get<Reservation>("fulfillment", `/v1/tasks/${pickingTaskId(orderId)}`);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) return;
-      throw error;
-    }
-  }, "task");
+  untilAvailable(() => api.get<Reservation>("fulfillment", `/v1/tasks/${pickingTaskId(orderId)}`), "task");
 const settled = (orderId: string) =>
   until(
     async () => {
@@ -156,28 +149,12 @@ test("concurrent orders cannot reserve more than ten pieces", async () => {
   expect((await stock("USB-01")).filter((row) => row.state === "AVAILABLE")).toEqual([]);
   await placed(lot, "USB-01", 10);
   const count = Number(process.env.CONCURRENT_ORDERS ?? 1000);
-  const created: string[] = [];
-  let cursor = 0;
-  await Promise.all(
-    Array.from({ length: 32 }, async () => {
-      for (;;) {
-        const index = cursor++;
-        if (index >= count) return;
-        created.push((await order(`race-${index}`, [{ sku: "USB-01", quantity: 1 }])).orderId);
-      }
-    }),
+  const created = await mapConcurrent(
+    Array.from({ length: count }, (_, i) => i),
+    32,
+    (index) => order(`race-${index}`, [{ sku: "USB-01", quantity: 1 }]),
   );
-  cursor = 0;
-  const results: string[] = [];
-  await Promise.all(
-    Array.from({ length: 32 }, async () => {
-      for (;;) {
-        const index = cursor++;
-        if (index >= created.length) return;
-        results.push((await settled(created[index]!)).status);
-      }
-    }),
-  );
+  const results = await mapConcurrent(created, 32, async ({ orderId }) => (await settled(orderId)).status);
   expect(results.filter((result) => result === "RESERVED")).toHaveLength(10);
   expect(results.filter((result) => result === "REJECTED")).toHaveLength(count - 10);
   expect((await stock("USB-01")).filter((row) => row.state === "AVAILABLE")).toEqual([]);

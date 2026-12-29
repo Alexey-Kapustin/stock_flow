@@ -2,27 +2,27 @@ import type { Db } from "@configuration/database";
 import { DATABASE } from "@configuration/tokens";
 import type { Availability } from "@contracts";
 import type { Operation } from "@contracts/responses";
+import { StockBalanceEntity } from "@inventory/entities/stock-balance.entity";
+import { StockDisputeEntity } from "@inventory/entities/stock-dispute.entity";
 import { auditStock } from "@inventory/repositories/stock-audit";
 import type { Balance, Difference, Movement, Recount } from "@inventory/services/types";
 import { Inject, Injectable } from "@nestjs/common";
-import { sql } from "kysely";
+import { IsNull, MoreThan } from "typeorm";
+
 @Injectable()
 export class LedgerRepository {
   constructor(@Inject(DATABASE) private readonly db: Db) {}
 
-  async balances(merchant: string, warehouse?: string, sku?: string) {
-    const { rows } = await sql<Balance>`
-      select warehouse as "warehouseId", sku, lot, location, state, quantity from stock_balances
-      where merchant = ${merchant} and quantity > 0
-        and (${warehouse ?? null}::text is null or warehouse = ${warehouse ?? null})
-        and (${sku ?? null}::text is null or sku = ${sku ?? null})
-      order by warehouse, sku, lot, location, state
-    `.execute(this.db);
-    return rows;
+  balances(merchant: string, warehouseId?: string, sku?: string): Promise<Balance[]> {
+    return this.db.getRepository(StockBalanceEntity).find({
+      select: { warehouseId: true, sku: true, lot: true, location: true, state: true, quantity: true },
+      where: { merchant, quantity: MoreThan(0), ...(warehouseId && { warehouseId }), ...(sku && { sku }) },
+      order: { warehouseId: "ASC", sku: "ASC", lot: "ASC", location: "ASC", state: "ASC" },
+    });
   }
 
   async movements(merchant: string, orderId?: string, warehouse?: string) {
-    const { rows } = await sql<Movement>`
+    const rows = await this.db.sql<Movement[]>`
       select id::text, operation_id as "operationId", kind, warehouse as "warehouseId", sku, lot, quantity,
         source, source_state as "sourceState", destination, destination_state as "destinationState",
         coalesce(r.parent_id, order_id) as "orderId", case when r.plan_id is not null then order_id end as "partId", r.plan_id as "planId", receipt_id as "receiptId", actor, occurred_at as "occurredAt"
@@ -31,7 +31,7 @@ export class LedgerRepository {
         and (${orderId ?? null}::text is null or coalesce(r.parent_id,order_id) = ${orderId ?? null})
         and (${warehouse ?? null}::text is null or warehouse = ${warehouse ?? null})
       order by stock_movements.id
-    `.execute(this.db);
+    `;
     return rows;
   }
 
@@ -40,7 +40,7 @@ export class LedgerRepository {
   }
 
   async reconcile(merchant: string, warehouse: string) {
-    const { rows: differences } = await sql<Difference>`
+    const differences = await this.db.sql<Difference[]>`
       with movements as (
         select * from stock_movements where merchant = ${merchant} and warehouse = ${warehouse}
       ), changes as (
@@ -57,31 +57,26 @@ export class LedgerRepository {
       from replayed full join actual using (sku, lot, location, state)
       where coalesce(replayed.quantity, 0) <> coalesce(actual.quantity, 0)
       order by sku, lot, location, state
-    `.execute(this.db);
+    `;
     return { warehouseId: warehouse, consistent: differences.length === 0, differences };
   }
 
   async operations(merchant: string, order: string) {
-    return (
-      await sql<Operation>`select operation_id as "operationId", kind, sum(quantity)::float8 as quantity
+    return this.db.sql<Operation[]>`select operation_id as "operationId", kind, sum(quantity)::float8 as quantity
         from stock_movements m where m.merchant=${merchant} and kind in ('SHIP','RESTOCK','WRITE_OFF')
         and (kind <> 'WRITE_OFF' or source_state='QUARANTINE')
         and (order_id=${order} or order_id in (select order_id from reservations where merchant=${merchant} and parent_id=${order}))
-        group by operation_id,kind`.execute(this.db)
-    ).rows;
+        group by operation_id,kind`;
   }
   async availability(merchant: string) {
-    return (
-      await sql<Availability>`select warehouse as "warehouseId", sku, sum(quantity)::float8 as quantity
-        from reservable where merchant = ${merchant} group by warehouse, sku`.execute(this.db)
-    ).rows;
+    return this.db.sql<Availability[]>`select warehouse as "warehouseId", sku, sum(quantity)::float8 as quantity
+        from reservable where merchant = ${merchant} group by warehouse, sku`;
   }
-  async recounts(merchant: string, warehouse: string) {
-    return (
-      await sql<Recount>`select id, warehouse, sku, lot, location, quantity, order_id as "orderId"
-        from stock_disputes where merchant = ${merchant} and warehouse = ${warehouse} and resolved_at is null order by id`.execute(
-        this.db,
-      )
-    ).rows;
+  recounts(merchant: string, warehouse: string): Promise<Recount[]> {
+    return this.db.getRepository(StockDisputeEntity).find({
+      select: { id: true, warehouse: true, sku: true, lot: true, location: true, quantity: true, orderId: true },
+      where: { merchant, warehouse, resolvedAt: IsNull() },
+      order: { id: "ASC" },
+    });
   }
 }

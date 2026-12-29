@@ -17,8 +17,8 @@ const metadata = {
 };
 
 test("a required PostgreSQL row cannot silently disappear", () => {
-  expect(requiredRow({ rows: [{ expiresAt: null }] })).toEqual({ expiresAt: null });
-  expect(() => requiredRow({ rows: [] })).toThrow("Expected a row");
+  expect(requiredRow([{ expiresAt: null }])).toEqual({ expiresAt: null });
+  expect(() => requiredRow([])).toThrow("Expected a row");
 });
 
 test("internal clients distinguish invalid successful responses from business errors", async () => {

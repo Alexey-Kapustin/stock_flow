@@ -3,7 +3,7 @@
 | Приложение | Ответственность и точка входа |
 |---|---|
 | API Gateway | `services/router.ts` выбирает адресата. `controllers/proxy.controller.ts` применяет ThrottlerGuard, а `services/proxy.service.ts` проверяет профиль и пересылает запрос |
-| Identity | `services/identity.service.ts` возвращает профиль без токена. Общая проверка полномочий из `packages/configuration/http.ts` действует и в контроллерах |
+| Auth | `GET /v1/auth/config` публикует параметры входа. `GET /v1/me` и `GET /v1/auth/me` возвращают проверенный профиль без токена |
 | Catalog | `repositories/products.repository.ts` читает характеристики товаров в пределах продавца |
 | Warehouse | `services/warehouses.service.ts` и `services/transfers.service.ts` управляют справочником и документами перемещений |
 | Receiving | `services/receiving.service.ts` сверяет поставку, проверяет места размещения и принимает возвраты |
@@ -17,11 +17,29 @@
 | Billing | `services/accrual.ts` преобразует события в начисления. `models/tariff.ts` сверяет их с журналом Inventory |
 | Analytics | `services/events.service.ts` определяет статус заказа, `repositories/report.repository.ts` сохраняет последнюю версию для отчёта |
 
+## Граница доступа
+
+Перед запросом к предметному сервису Gateway проверяет профиль через Auth. Сервис повторно проверяет Bearer-токен в [общем guard](../../packages/configuration/auth.ts). Параметры доступа берутся из JWT. Внешние заголовки `x-stockflow-*` с идентификаторами Gateway не пересылает. Межсервисные маршруты `/internal/*` требуют отдельный `INTERNAL_TOKEN`.
+
+[Проверка JWT](../../packages/configuration/keycloak.ts) использует `jose` и кешируемые публичные ключи Keycloak. Для всех приложений нужен `KEYCLOAK_ISSUER`, например `http://127.0.0.1:8080/realms/stockflow`. В Compose `KEYCLOAK_INTERNAL_ISSUER` задаёт доступный внутри сети адрес для получения ключей. Публичный issuer при этом не меняется. За пределами локального стенда используйте HTTPS, собственный realm и секреты, отключите демо-аккаунты.
+
+Поле `sub` идентифицирует исполнителя. Клиентские роли читаются из `resource_access.stockflow-api.roles`, единственный путь группы из `stockflow_scope` определяет продавца и склад. `@CurrentUser(...roles)` разрешает любую из перечисленных ролей и публикует их в `x-roles` OpenAPI. Пустой список принимает любую роль StockFlow с корректной группой. В профиле поле `role` оставлено для совместимости, полный набор прав определяется массивом `roles`.
+
+## Хранение и миграции
+
+[DataSource](../../packages/configuration/database.ts) TypeORM создаётся один раз на сервис с его `DATABASE_URL`. Роль PostgreSQL задаёт рабочую схему. Репозитории получают соединение через токен `DATABASE`. Для записи из обработчика события используется переданный `EntityManager`, чтобы подтверждение inbox, изменение данных и исходящие события фиксировались вместе.
+
+При запуске сервис берёт транзакционную блокировку для своей схемы. Сначала применяются общие и локальные SQL-файлы, отсутствующие в `schema_migrations`. Затем `MigrationExecutor` на том же `QueryRunner` выполняет новые миграции TypeORM с историей в `typeorm_migrations`. Обе стадии откатываются при сбое. Автосинхронизация схемы отключена.
+
+Для новой миграции создайте класс `MigrationInterface` с суффиксом времени в миллисекундах в `apps/<service>/migrations/` и добавьте его в `database.migrations` в `main.ts`. Прошлые SQL-файлы остаются неизменными. [Пример Billing](../../apps/billing-service/main.ts) регистрирует журнал Workflows в отдельной схеме `billing_workflows` под той же ролью `billing`. Миграция сохраняет историю процессов, обратное удаление таблиц не предусмотрено.
+
 ## Подписки Kafka
 
-Order, Picking, Receiving, Shipping, Billing и Analytics подключают транспорт Kafka в `main.ts` через параметр `kafkaGroup`. В `app.module.ts` каждого подписчика зарегистрированы общий `EventsController`, `InboxService` и реализация `EventHandler` из `services/events.service.ts`. Обработчик получает транзакцию inbox. Повторная доставка с тем же `eventId` пропускается после успешной фиксации.
+Order, Picking, Receiving, Shipping, Billing и Analytics подключают транспорт Kafka в `main.ts` через параметр `kafkaGroup`. В `app.module.ts` декоратор [@EventSubscriber](../../packages/messaging/event-subscriber.ts) регистрирует общий `EventsController`, `InboxService`, `OutboxService` и реализацию `EventHandler` из `services/events.service.ts`. Обработчик получает транзакцию inbox. Повторная доставка с тем же `eventId` пропускается после успешной фиксации.
 
-У каждой подписки своя группа. В `packages/messaging/kafka.ts` задан пустой `postfixId`, чтобы сохранить имена групп и позиции чтения при переходе с KafkaJS. Picking продолжает читать как `fulfillment-service`. Inventory публикует события через `OutboxService` без входящей подписки.
+Адаптер `InboxStore` подключает `@nestjs/outbox` к прежнему ключу `inbox.event_id`. У каждой подписки своя схема и одна группа. В `packages/messaging/kafka.ts` задан пустой `postfixId`, чтобы сохранить имена групп и позиции чтения при переходе с KafkaJS. Picking продолжает читать как `fulfillment-service`. Inventory публикует события через `OutboxService` без входящей подписки.
+
+Billing при событии `order.status.changed.v1` со статусом `DELIVERED` создаёт экземпляр `billing.reconcile-delivery` в транзакции inbox. Идентификатор `delivery-<orderId>` связывает процесс с заказом. Воркер сравнивает счёт с операциями Inventory, восстанавливает недостающие строки открытого счёта и сообщает в лог о расхождениях. Закрытый снимок счёта сохраняется. Периодическая проверка из Order остаётся на случай пропуска события.
 
 ## Согласованность
 

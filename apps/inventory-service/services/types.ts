@@ -1,13 +1,14 @@
-import type { NewEvent, Reservation, ReservationLine, ReservationState, StockState } from "@contracts";
+import type { Demand as Item, NewEvent, Reservation, ReservationLine, ReservationState, StockState } from "@contracts";
+import type { Actor } from "@contracts/documents";
 import type { ReservationChange } from "@contracts/events";
 import type { Once } from "@contracts/json";
 
-export type Actor = { merchant: string; actor: string };
+export type { Actor, Item };
 export type Scope = { merchant: string; warehouse: string };
 export type MoveContext = Scope & { operation: string; actor: string; orderId?: string; receiptId?: string };
 export type Point = { location: string; state?: StockState };
 export const point = (location: string, state?: StockState): Point => ({ location, state });
-export type Item = { sku: string; quantity: number };
+
 export type LotItem = Item & { lot: string };
 export type Transition = {
   state: ReservationState;

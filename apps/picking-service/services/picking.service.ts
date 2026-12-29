@@ -1,7 +1,7 @@
 import { conflict, Failure, missing } from "@configuration/errors";
 import type { FulfillmentAction } from "@contracts";
 import type { Sync } from "@contracts/network";
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { PickingClient } from "@picking/clients/picking.client";
 import { taskView } from "@picking/models/task";
 import { TasksRepository } from "@picking/repositories/tasks.repository";
@@ -11,8 +11,8 @@ import type { Actor, ScanResult, TaskKind } from "@picking/services/types";
 @Injectable()
 export class PickingService {
   constructor(
-    @Inject(TasksRepository) private readonly tasks: TasksRepository,
-    @Inject(PickingClient) private readonly client: PickingClient,
+    private readonly tasks: TasksRepository,
+    private readonly client: PickingClient,
   ) {}
   private async find(who: Actor, kind: TaskKind, value: string) {
     const row = await this.tasks.find(who.merchant, kind, value);

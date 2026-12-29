@@ -56,3 +56,12 @@ export const transferCommand = transfer.safeExtend({
   offset: z.number().int().nonnegative(),
 });
 export type TransferCommand = z.infer<typeof transferCommand>;
+
+export const storageLimit = z.object({
+  location: id,
+  maxWeight: z.number().positive(),
+  maxVolume: z.number().positive(),
+  skus: z.record(id, z.object({ weight: z.number().positive(), volume: z.number().positive() })),
+});
+
+export type StorageLimit = z.infer<typeof storageLimit>;

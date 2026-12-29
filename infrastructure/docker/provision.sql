@@ -1,8 +1,8 @@
 select format('create role %I login password %L', r, r || '-local')
-from unnest(array['catalog','receiving','packing','shipping','returns','billing','analytics']) r
+from unnest(array['catalog','receiving','packing','shipping','returns','billing','analytics','keycloak']) r
 where not exists(select from pg_roles where rolname=r) \gexec
 select format('create schema if not exists %I authorization %I',r,r)
-from unnest(array['catalog','receiving','packing','shipping','returns','billing','analytics']) r \gexec
+from unnest(array['catalog','receiving','packing','shipping','returns','billing','analytics','keycloak']) r \gexec
 
 -- One-time copy when upgrading a pre-split local database.
 do $$
@@ -16,3 +16,6 @@ begin
     alter table receiving.commands owner to receiving;
   end if;
 end $$;
+
+-- Keep the durable workflow journal private to the billing role.
+CREATE SCHEMA IF NOT EXISTS billing_workflows AUTHORIZATION billing;

@@ -1,24 +1,24 @@
 import { InvoicesService } from "@billing/services/invoices.service";
-import { auth, Command, internalAuth, key, parse } from "@configuration/http";
-import { empty, id } from "@contracts";
-import { Controller, Get, Inject, Param, Post, Req } from "@nestjs/common";
-import type { FastifyRequest } from "fastify";
+import { CurrentUser, IdempotencyKey, type Identity, InternalActor } from "@configuration/auth";
+import { Command, IdPipe } from "@configuration/validation";
+import { empty } from "@contracts";
+import type { Actor } from "@contracts/documents";
+import { Controller, Get, Param, Post } from "@nestjs/common";
 
 @Controller()
 export class InvoicesController {
-  constructor(@Inject(InvoicesService) private readonly invoices: InvoicesService) {}
+  constructor(private readonly invoices: InvoicesService) {}
   @Post("internal/invoices/:id/reconcile")
-  repair(@Req() req: FastifyRequest, @Param("id") value: string) {
-    return this.invoices.repair(internalAuth(req).merchant, parse(id, value));
+  repair(@InternalActor() who: Actor, @Param("id", IdPipe) value: string) {
+    return this.invoices.repair(who.merchant, value);
   }
   @Get("v1/invoices/:id/lines")
-  lines(@Req() req: FastifyRequest, @Param("id") value: string) {
-    return this.invoices.get(auth(req, "merchant").merchant, parse(id, value));
+  lines(@CurrentUser("merchant") who: Identity, @Param("id", IdPipe) value: string) {
+    return this.invoices.get(who.merchant, value);
   }
   @Post("v1/invoices/:id/close")
   @Command(empty)
-  close(@Req() req: FastifyRequest, @Param("id") value: string) {
-    parse(empty, req.body ?? {});
-    return this.invoices.close(auth(req, "merchant").merchant, parse(id, value), key(req));
+  close(@CurrentUser("merchant") who: Identity, @Param("id", IdPipe) value: string, @IdempotencyKey() key: string) {
+    return this.invoices.close(who.merchant, value, key);
   }
 }

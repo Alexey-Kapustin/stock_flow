@@ -1,50 +1,55 @@
-import { type Db, identifier, json, lock, once, type Tx } from "@configuration/database";
+import { type Db, identifier, lock, once, type Tx } from "@configuration/database";
 import { DATABASE } from "@configuration/tokens";
 import { fingerprint } from "@contracts/fingerprint";
 import type { TransferCommand } from "@contracts/network";
 import { Inject, Injectable } from "@nestjs/common";
-import type { ReceiptRecord } from "@receiving/models/receipt";
+import { ReceiptEntity } from "@receiving/entities/receipt.entity";
 import type { ReceivingTransaction } from "@receiving/services/receiving.service";
-import { sql } from "kysely";
 
 export async function transferred(tx: Tx, merchant: string, id: string, transfer: TransferCommand) {
   const { to, sku, quantity, lot } = transfer;
   const receipt = { warehouseId: to, supplierDocument: id, items: [{ sku, quantity, lot, damaged: 0 }] };
-  await sql`insert into receipts values (${merchant},${id},${to},${id},${fingerprint(receipt)},${json(receipt)},'RECEIVED')
-    on conflict (merchant,id) do nothing`.execute(tx);
+  await tx.sql`insert into receipts values (${merchant},${id},${to},${id},${fingerprint(receipt)},${JSON.stringify(receipt)}::jsonb,'RECEIVED')
+    on conflict (merchant,id) do nothing`;
 }
 
 export async function received(db: Db | Tx, merchant: string, id: string) {
-  await sql`update receipts set status = 'RECEIVED' where merchant = ${merchant} and id = ${id} and status = 'PENDING'`.execute(
-    db,
-  );
+  await db.getRepository(ReceiptEntity).update({ merchant, id, status: "PENDING" }, { status: "RECEIVED" });
 }
 export function receiving(tx: Tx): ReceivingTransaction {
+  const receipts = tx.getRepository(ReceiptEntity);
+  const select = { id: true, fingerprint: true, warehouse: true, status: true };
   return {
     once: (merchant, kind, key, payload, run) => once(tx, merchant, kind, key, payload, run),
     async document(merchant, receipt) {
       await lock(tx, "receipt-document", [merchant, receipt.warehouseId, receipt.supplierDocument]);
       return (
-        await sql<ReceiptRecord>`select id, fingerprint, warehouse, status from receipts
-        where merchant = ${merchant} and warehouse = ${receipt.warehouseId} and document = ${receipt.supplierDocument}`.execute(
-          tx,
-        )
-      ).rows.at(0);
+        (await receipts.findOne({
+          select,
+          where: { merchant, warehouse: receipt.warehouseId, document: receipt.supplierDocument },
+        })) ?? undefined
+      );
     },
     async create(merchant, payload, hash) {
       const id = identifier("RCV");
-      await sql`insert into receipts values (${merchant}, ${id}, ${payload.warehouseId}, ${payload.supplierDocument},
-        ${hash}, ${json(payload)}, 'PENDING')`.execute(tx);
+      await receipts.insert({
+        merchant,
+        id,
+        warehouse: payload.warehouseId,
+        document: payload.supplierDocument,
+        fingerprint: hash,
+        payload,
+        status: "PENDING",
+      });
       return id;
     },
     async lockedReceipt(merchant, id) {
       return (
-        await sql<ReceiptRecord>`select id, fingerprint, warehouse, status from receipts
-        where merchant = ${merchant} and id = ${id} for update`.execute(tx)
-      ).rows.at(0);
+        (await receipts.findOne({ select, where: { merchant, id }, lock: { mode: "pessimistic_write" } })) ?? undefined
+      );
     },
     async placed(merchant, id, status) {
-      await sql`update receipts set status = ${status} where merchant = ${merchant} and id = ${id}`.execute(tx);
+      await receipts.update({ merchant, id }, { status });
     },
   };
 }
@@ -55,9 +60,7 @@ export class ReceiptsRepository {
 
   async warehouse(merchant: string, id: string) {
     return (
-      await sql<{ warehouse: string }>`select warehouse from receipts where merchant=${merchant} and id=${id}`.execute(
-        this.db,
-      )
-    ).rows[0]?.warehouse;
+      await this.db.getRepository(ReceiptEntity).findOne({ select: { warehouse: true }, where: { merchant, id } })
+    )?.warehouse;
   }
 }

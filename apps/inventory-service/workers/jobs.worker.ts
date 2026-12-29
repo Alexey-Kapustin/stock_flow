@@ -12,8 +12,8 @@ import { BackgroundWorker, task } from "@resilience/worker";
 export class JobsWorker extends BackgroundWorker {
   constructor(
     @Inject(DATABASE) private readonly db: Db,
-    @Inject(LedgerRepository) private readonly ledger: LedgerRepository,
-    @Inject(InventoryRepository) private readonly inventory: InventoryRepository,
+    private readonly ledger: LedgerRepository,
+    private readonly inventory: InventoryRepository,
   ) {
     super();
   }

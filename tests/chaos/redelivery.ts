@@ -13,6 +13,53 @@ const producer = new Kafka({ clientId: "stockflow-redelivery-test", brokers }).p
   createPartitioner: Partitioners.DefaultPartitioner,
 });
 
+async function redeliver(original: Event) {
+  const marker = identifier("evt");
+  await producer.send({
+    topic: eventsTopic,
+    messages: [
+      { key: original.aggregateId, value: JSON.stringify(original) },
+      { key: original.aggregateId, value: JSON.stringify({ ...original, eventId: marker, type: "test.barrier.v1" }) },
+    ],
+  });
+  return marker;
+}
+
+async function verifyInvoiceWorkflow() {
+  const {
+    rows: [source],
+  } = await db.query<{ payload: Event }>(`
+    select payload from orders.outbox
+    where payload->>'type' = 'order.status.changed.v1' and payload#>>'{data,status}' = 'DELIVERED'
+      and published_at is not null order by position desc limit 1
+  `);
+  assert.ok(source, "Deliver an order before testing invoice redelivery");
+  const { payload } = source;
+  const workflow = async () => {
+    const { rows } = await db.query(
+      `
+      select id, status, output, runs, updated_at from billing_workflows.instances
+      where workflow = 'billing.reconcile-delivery' and input->>'orderId' = $1
+    `,
+      [payload.aggregateId],
+    );
+    return rows;
+  };
+  const before = await until(async () => {
+    const rows = await workflow();
+    return rows[0]?.status === "completed" ? rows : undefined;
+  }, "delivery invoice workflow");
+  assert.equal(before.length, 1);
+  assert.deepEqual(before[0].output, { consistent: true });
+  const marker = await redeliver(payload);
+  await until(async () => {
+    const result = await db.query("select 1 from billing.inbox where event_id=$1", [marker]);
+    return result.rowCount === 1 || undefined;
+  }, "billing processed the next offset");
+  assert.deepEqual(await workflow(), before);
+  console.log(`Delivery redelivery kept one completed invoice workflow for ${payload.aggregateId}`);
+}
+
 try {
   const {
     rows: [source],
@@ -23,7 +70,6 @@ try {
   `);
   assert.ok(source, "Create a reservation before testing redelivery");
   const original = source.payload;
-  const marker = identifier("evt");
   const consumerCount = async (id: string) => {
     const {
       rows: [row],
@@ -52,13 +98,7 @@ try {
   assert.ok(before);
   assert.equal(before.copies, 1);
   await producer.connect();
-  await producer.send({
-    topic: eventsTopic,
-    messages: [
-      { key: original.aggregateId, value: JSON.stringify(original) },
-      { key: original.aggregateId, value: JSON.stringify({ ...original, eventId: marker, type: "test.barrier.v1" }) },
-    ],
-  });
+  const marker = await redeliver(original);
   await until(async () => {
     const counts = await consumerCount(marker);
     return (counts.fulfilled === 1 && counts.ordered === 1) || undefined;
@@ -75,6 +115,7 @@ try {
   assert.deepEqual(after, { copies: 1, tasks: 1 });
   assert.deepEqual(await consumerCount(original.eventId), { fulfilled: 1, ordered: 1 });
   console.log(`Kafka redelivery kept one task and one projection event for ${original.correlationId}`);
+  await verifyInvoiceWorkflow();
 } finally {
   await producer.disconnect();
   await db.end();

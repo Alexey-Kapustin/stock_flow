@@ -1,4 +1,4 @@
-import type { Db } from "@configuration/database";
+import type { Db, PgMutation } from "@configuration/database";
 import { Failure } from "@configuration/errors";
 import { internal } from "@configuration/http";
 import { type OrderStatus, type Reservation, reservation } from "@contracts";
@@ -7,7 +7,6 @@ import { log } from "@observability";
 import type { Allocation } from "@order/models/plan";
 import { orderProjection } from "@order/repositories/orders.repository";
 import { projectOrder, saveStatus } from "@order/services/projection";
-import { sql } from "kysely";
 import { z } from "zod";
 
 type Candidate = {
@@ -20,11 +19,11 @@ type Candidate = {
 const actor = "order-audit";
 
 async function orphan(db: Db, { merchant, id }: Candidate) {
-  await db.transaction().execute(async (tx) => {
+  await db.transaction(async (tx) => {
     const orders = orderProjection(tx);
     const row = await orders.lock(merchant, id);
     if (!row || !["PENDING", "ALLOCATING"].includes(row.status)) return;
-    if ((await sql`select order_id from reserve_jobs where order_id=${id}`.execute(tx)).rows.length) return;
+    if ((await tx.sql`select order_id from reserve_jobs where order_id=${id}`).length) return;
     if (row.status === "PENDING" && row.request) {
       const { externalOrderId, ...payload } = row.request;
       await orders.schedule(id, { ...payload, orderId: id }, {});
@@ -56,7 +55,7 @@ async function check(db: Db, row: Candidate) {
     )
       throw Error("Reservation identity mismatch");
     if (current.version > previousVersion) {
-      await db.transaction().execute((tx) =>
+      await db.transaction((tx) =>
         projectOrder(
           orderProjection(tx),
           snapshotEvent(merchant, current),
@@ -85,13 +84,13 @@ async function check(db: Db, row: Candidate) {
 }
 
 export async function reconcileOrders(db: Db) {
-  const { rows } = await sql<Candidate>`update orders set check_after=clock_timestamp()+
+  const [rows] = await db.sql<PgMutation<Candidate>>`update orders set check_after=clock_timestamp()+
     case when status='DELIVERED' then interval '1 hour' else interval '2 minutes' end
     where id in (select id from orders o where check_after<=now()
       and status not in ('REJECTED','CANCELLED','EXPIRED','MANUAL_REVIEW')
       and not exists(select 1 from reserve_jobs j where j.order_id=o.id)
       order by check_after limit 4 for update skip locked)
-    returning id,merchant,status,warehouse,allocation`.execute(db);
+    returning id,merchant,status,warehouse,allocation`;
   await Promise.all(
     rows.map((row) =>
       check(db, row).catch((error) =>

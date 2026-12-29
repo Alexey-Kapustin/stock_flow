@@ -1,5 +1,9 @@
 import { z } from "zod";
+import { roleNames } from "./access";
 
+export { demoWarehouses, type Role, warehouseId } from "./access";
+
+export const roles = z.enum(roleNames);
 export const id = z
   .string()
   .min(1)
@@ -7,7 +11,6 @@ export const id = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/);
 export const quantity = z.number().int().min(1).max(1_000_000);
 const timestamp = z.iso.datetime({ offset: true });
-export const warehouseId = "WH-MSK-01";
 export const receivingLocation = "RECEIVING";
 export const quarantineLocation = "Q-01";
 export const shippingLocation = "DOCK-2";
@@ -171,7 +174,6 @@ export const shippingRate = z.object({
 export type ShippingRate = z.infer<typeof shippingRate>;
 export const availability = z.object({ warehouseId: id, sku: id, quantity: z.int().nonnegative() });
 export type Availability = z.infer<typeof availability>;
-export const demoWarehouses = [warehouseId, "WH-TUL-01", "WH-KLG-01"];
 
 export const pickingTaskId = (orderId: string) => `TSK-${orderId}`;
 export const shipmentId = (orderId: string) => `SHP-${orderId}`;

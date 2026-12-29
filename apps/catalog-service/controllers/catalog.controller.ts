@@ -1,18 +1,18 @@
 import { CatalogService } from "@catalog/services/catalog.service";
-import { auth, internalAuth } from "@configuration/http";
-import { Controller, Get, Inject, Req } from "@nestjs/common";
-import type { FastifyRequest } from "fastify";
+import { CurrentUser, type Identity, InternalActor } from "@configuration/auth";
+import type { Actor } from "@contracts/documents";
+import { Controller, Get } from "@nestjs/common";
 
 @Controller()
 export class CatalogController {
-  constructor(@Inject(CatalogService) private readonly catalog: CatalogService) {}
+  constructor(private readonly catalog: CatalogService) {}
   @Get("v1/products")
-  products(@Req() req: FastifyRequest) {
-    return this.catalog.list(auth(req).merchant);
+  products(@CurrentUser() who: Identity) {
+    return this.catalog.list(who.merchant);
   }
 
   @Get("internal/products")
-  dimensions(@Req() req: FastifyRequest) {
-    return this.catalog.list(internalAuth(req).merchant);
+  dimensions(@InternalActor() who: Actor) {
+    return this.catalog.list(who.merchant);
   }
 }

@@ -7,6 +7,7 @@
     "noUncheckedIndexedAccess": true,
     "esModuleInterop": true,
     "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "outDir": "dist",
@@ -28,7 +29,7 @@
       "@api-gateway/*": ["./apps/api-gateway/*"],
       "@billing/*": ["./apps/billing-service/*"],
       "@catalog/*": ["./apps/catalog-service/*"],
-      "@identity/*": ["./apps/identity-service/*"],
+      "@auth/*": ["./apps/auth-service/*"],
       "@inventory/*": ["./apps/inventory-service/*"],
       "@order/*": ["./apps/order-service/*"],
       "@packing/*": ["./apps/packing-service/*"],
@@ -42,5 +43,5 @@
       "@simulator/*": ["./tools/warehouse-simulator/*"]
     }
   },
-  "include": ["apps", "packages", "tools", "tests"]
+  "include": ["apps", "packages", "tools", "tests", "infrastructure/keycloak"]
 }

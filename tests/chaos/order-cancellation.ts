@@ -9,7 +9,6 @@ import { OrdersRepository } from "@order/repositories/orders.repository";
 import { OrderEventsService } from "@order/services/events.service";
 import { OrdersService } from "@order/services/orders.service";
 import { OperationJobs } from "@resilience/jobs";
-import { sql } from "kysely";
 
 export async function verifyCancellation(db: Db) {
   const store = new OrdersRepository(db);
@@ -34,8 +33,8 @@ export async function verifyCancellation(db: Db) {
     carrier: null,
   };
   const checkUnlocked = async (id: string) => {
-    const result = await sql`select id from orders where id=${id} for update nowait`.execute(db);
-    assert.equal(result.rows.length, 1);
+    const result = await db.sql`select id from orders where id=${id} for update nowait`;
+    assert.equal(result.length, 1);
   };
   let calls = 0;
   api.cancel = async (actor, id, key) => {
@@ -52,7 +51,7 @@ export async function verifyCancellation(db: Db) {
   const jobs = new OperationJobs(db);
   const service = new OrdersService(store, api, jobs);
   await assert.rejects(service.cancel(who, "other-key", direct), /OPERATION_PENDING/);
-  await sql`update operation_jobs set next_attempt=now() where kind='cancel'`.execute(db);
+  await db.sql`update operation_jobs set next_attempt=now() where kind='cancel'`;
   await jobs.recover();
   assert.deepEqual(await service.cancel(who, "cancel-key", direct), { orderId: direct, status: "CANCELLED" });
   await assert.rejects(service.cancel({ ...who, warehouse: "other" }, "cancel-key", direct), /ORDER_NOT_FOUND/);
@@ -75,7 +74,7 @@ export async function verifyCancellation(db: Db) {
   });
   await assert.rejects(service.cancel(who, "cancel-key", orderId), /IDEMPOTENCY_CONFLICT/);
   const event = (reservation: Reservation) =>
-    db.transaction().execute((tx) => new OrderEventsService().handle(tx, snapshotEvent("M", reservation)));
+    db.transaction((tx) => new OrderEventsService().handle(tx, snapshotEvent("M", reservation)));
   const reply: Reservation = { ...initial, parentId: orderId, version: 2, state: "CANCELLING" };
   let planCalls = 0;
   api.settle = async (_, command) => {
@@ -93,6 +92,6 @@ export async function verifyCancellation(db: Db) {
   }
   assert.equal(planCalls, 1);
   assert.equal((await store.detail("M", orderId))?.allocation?.shipments[0]?.version, 3);
-  assert.equal((await sql`select position from outbox where message_key=${orderId}`.execute(db)).rows.length, 2);
+  assert.equal((await db.sql`select position from outbox where message_key=${orderId}`).length, 2);
   console.log("Cancellation released row locks, survived restart and preserved newer inventory events");
 }

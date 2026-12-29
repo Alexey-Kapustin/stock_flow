@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { pickingTaskId, quarantineLocation, type Reservation, shippingLocation, warehouseId } from "@contracts";
-import { ApiError, client, type Tenant, until } from "@testing/client";
+import { client, mapConcurrent, type Tenant, until, untilAvailable } from "@testing/client";
 
 export type Balance = { sku: string; lot: string; location: string; state: string; quantity: number };
 export type Movement = { id: string; kind: string; operationId: string; quantity: number };
@@ -75,14 +75,7 @@ export async function simulate(scenario: "single-order" | "lost-scan-response", 
     );
     const taskId = pickingTaskId(orderId);
     const task = await step("wait for task", () =>
-      until(async () => {
-        try {
-          return await api.get<Task>("fulfillment", `/v1/tasks/${taskId}`);
-        } catch (error) {
-          if (error instanceof ApiError && error.status === 404) return;
-          throw error;
-        }
-      }, "picking task"),
+      untilAvailable(() => api.get<Task>("fulfillment", `/v1/tasks/${taskId}`), "picking task"),
     );
     await step("claim", () =>
       api.post("fulfillment", `/v1/tasks/${taskId}/claim`, "picker", `${prefix}-claim`, { tote }),
@@ -189,29 +182,20 @@ export async function load(seed: number, total: number, parallel: number, direct
     merchant: random() < 0.5 ? ("M-01" as Tenant) : ("M-02" as Tenant),
   }));
   const start = Date.now();
-  const results: { orderId: string; status: string; merchant: Tenant; elapsedMs: number; completedAt: number }[] = [];
-  let cursor = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(total, parallel) }, async () => {
-      for (;;) {
-        const input = inputs[cursor++];
-        if (!input) return;
-        const { merchant, ...order } = input;
-        const api = client(merchant);
-        const began = Date.now();
-        const { orderId } = await api.post<Details>("orders", "/v1/orders", "merchant", order.externalOrderId, order);
-        const result = await until(
-          async () => {
-            const status = await api.get<Details>("orders", `/v1/orders/${orderId}`);
-            return status.status === "PENDING" ? undefined : status;
-          },
-          orderId,
-          120_000,
-        );
-        results.push({ ...result, merchant, completedAt: Date.now(), elapsedMs: Date.now() - began });
-      }
-    }),
-  );
+  const results = await mapConcurrent(inputs, parallel, async ({ merchant, ...order }) => {
+    const api = client(merchant);
+    const began = Date.now();
+    const { orderId } = await api.post<Details>("orders", "/v1/orders", "merchant", order.externalOrderId, order);
+    const result = await until(
+      async () => {
+        const status = await api.get<Details>("orders", `/v1/orders/${orderId}`);
+        return status.status === "PENDING" ? undefined : status;
+      },
+      orderId,
+      120_000,
+    );
+    return { ...result, merchant, completedAt: Date.now(), elapsedMs: Date.now() - began };
+  });
   const report = {
     seed,
     total,

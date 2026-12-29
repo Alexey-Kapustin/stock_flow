@@ -1,32 +1,30 @@
-import { auth, internalAuth, parse } from "@configuration/http";
-import { id } from "@contracts";
-import { Controller, Get, Inject, Param, Req } from "@nestjs/common";
+import { CurrentUser, type Identity, InternalActor } from "@configuration/auth";
+import { IdPipe } from "@configuration/validation";
+import type { Actor } from "@contracts/documents";
+import { Controller, Get, Param } from "@nestjs/common";
 import { WarehousesService } from "@warehouse/services/warehouses.service";
-import type { FastifyRequest } from "fastify";
 
 @Controller()
 export class WarehousesController {
-  constructor(@Inject(WarehousesService) private readonly service: WarehousesService) {}
+  constructor(private readonly service: WarehousesService) {}
   @Get("internal/warehouses")
-  rates(@Req() req: FastifyRequest) {
-    internalAuth(req);
+  rates(@InternalActor() _who: Actor) {
     return this.service.rates();
   }
 
   @Get("v1/warehouses")
-  async warehouses(@Req() req: FastifyRequest) {
-    const { warehouse } = auth(req);
+  async warehouses(@CurrentUser() who: Identity) {
+    const { warehouse } = who;
     return (await this.service.rates()).filter((rate) => !warehouse || rate.warehouseId === warehouse);
   }
 
   @Get("v1/warehouses/:id")
-  warehouse(@Req() req: FastifyRequest, @Param("id") value: string) {
-    return this.service.layout(parse(id, value), auth(req).warehouse);
+  warehouse(@CurrentUser() who: Identity, @Param("id", IdPipe) value: string) {
+    return this.service.layout(value, who.warehouse);
   }
 
   @Get("internal/storage/:id")
-  storage(@Req() req: FastifyRequest, @Param("id") idValue: string) {
-    internalAuth(req);
-    return this.service.storage(parse(id, idValue));
+  storage(@InternalActor() _who: Actor, @Param("id", IdPipe) idValue: string) {
+    return this.service.storage(idValue);
   }
 }

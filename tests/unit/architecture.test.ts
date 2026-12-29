@@ -12,7 +12,7 @@ for (const pattern of ["apps/*/models/**/*.ts", "algorithms/**/*.ts"]) {
     for (const path of paths) {
       const source = await readFile(resolve(root, path), "utf8");
       expect(source, path).not.toMatch(
-        /from\s+["'](?:@nestjs|kafkajs|kysely|fastify|pg["']|@messaging|@observability|@configuration\/(?:http|database)|[^"']*\/(?:controllers|repositories|clients|workers)\/)/,
+        /from\s+["'](?:@nestjs|kafkajs|typeorm|fastify|pg["']|@messaging|@observability|@configuration\/(?:http|database)|[^"']*\/(?:controllers|entities|repositories|clients|workers)\/)/,
       );
     }
   });
@@ -24,7 +24,7 @@ test("HTTP controllers delegate storage and network access to services", async (
   for (const path of paths) {
     const source = await readFile(resolve(root, path), "utf8");
     expect(source, path).not.toMatch(
-      /from\s+["'](?:kysely|pg["']|kafkajs|undici|@configuration\/(?:database|documents)|[^"']*\/(?:repositories|clients)\/)/,
+      /from\s+["'](?:typeorm|pg["']|kafkajs|undici|@configuration\/(?:database|documents)|[^"']*\/(?:entities|repositories|clients)\/)/,
     );
   }
 });
