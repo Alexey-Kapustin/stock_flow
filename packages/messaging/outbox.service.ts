@@ -1,3 +1,4 @@
+import { ConfigService } from "@configuration/config.service";
 import { type Db, requiredRow } from "@configuration/database";
 import { DATABASE, SERVICE_NAME } from "@configuration/tokens";
 import { deadLettersTopic, eventsTopic } from "@contracts";
@@ -14,6 +15,7 @@ export class OutboxService extends BackgroundWorker {
   constructor(
     @Inject(DATABASE) private readonly db: Db,
     @Inject(SERVICE_NAME) private readonly service: string,
+    private readonly config: ConfigService,
   ) {
     super();
   }
@@ -21,7 +23,7 @@ export class OutboxService extends BackgroundWorker {
     const { db, service } = this;
     const kafka = new Kafka({
       clientId: service,
-      brokers: (process.env.KAFKA_BROKERS ?? "localhost:9092").split(","),
+      brokers: this.config.get("KAFKA_BROKERS"),
       connectionTimeout: 2000,
       requestTimeout: 3000,
       retry: { retries: 2 },

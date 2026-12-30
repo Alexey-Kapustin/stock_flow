@@ -61,6 +61,11 @@ export class CommandsController {
     return this.receiving.putaway(who, key, command, limits);
   }
 
+  @Get("internal/receipts/:id/remaining")
+  remaining(@InternalActor() who: Actor, @Param("id", IdPipe) id: string) {
+    return this.queries.remaining(who.merchant, id);
+  }
+
   @Get("internal/operations/:order")
   operations(@InternalActor() who: Actor, @Param("order", IdPipe) value: string) {
     return this.queries.operations(who.merchant, value);

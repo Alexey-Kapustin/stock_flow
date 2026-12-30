@@ -8,6 +8,8 @@ const routes = {
   transfers: "warehouse",
   receipts: "receiving",
   orders: "orders",
+  customers: "customers",
+  logistics: "logistics",
   inventory: "inventory",
   movements: "inventory",
   recounts: "inventory",
@@ -28,5 +30,6 @@ export function route(path: string) {
     throw missing("NOT_FOUND");
   }
   if (resource === "shipments" && segments[4] === "pack") return "packing";
+  if (resource === "customers" && segments[4] === "orders") return "orders";
   return routes[resource as keyof typeof routes];
 }

@@ -1,7 +1,9 @@
 import type { AllocationRequest, NewEvent, OrderStatus, PlanCommand, Reservation, ReserveCommand } from "@contracts";
+import type { RecipientDetails } from "@contracts/delivery";
 import type { Actor } from "@contracts/documents";
 import type { Once } from "@contracts/json";
 import type { AllocationResult, PlanResult, ReserveResult } from "@contracts/responses";
+import type { StoredOrder } from "@order/models/delivery";
 import type { OrderInput } from "@order/models/order";
 import type { Allocation, Progress } from "@order/models/plan";
 import type { OrderState } from "@order/models/transitions";
@@ -29,7 +31,7 @@ export interface OrderTransaction extends ProjectOrder {
   identify(prefix: string): string;
   once: Once;
   external(merchant: string, id: string): Promise<{ id: string; fingerprint: string } | undefined>;
-  create(merchant: string, hash: string, order: OrderInput): Promise<string>;
+  create(merchant: string, hash: string, order: StoredOrder, details?: RecipientDetails): Promise<string>;
   owns(orderId: string, lease: string): Promise<boolean>;
   progress(id: string, plan: Progress, outcome?: string): Promise<void>;
   finish(orderId: string): Promise<void>;

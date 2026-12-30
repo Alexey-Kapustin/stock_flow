@@ -10,6 +10,7 @@ export class ProxyController {
   @All([":resource", ":resource/:id", ":resource/:id/:action", ":resource/:id/:action/:verb"])
   async forward(@Req() req: FastifyRequest, @Res() reply: FastifyReply) {
     const response = await this.service.forward(req);
+    if (/^\/v1\/(customers|orders)(?:[/?]|$)/.test(req.url)) reply.header("Cache-Control", "private, no-store");
     if (response.status === 401) reply.header("WWW-Authenticate", "Bearer");
     return reply.code(response.status).send(response.body);
   }

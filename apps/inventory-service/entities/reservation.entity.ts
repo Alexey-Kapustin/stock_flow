@@ -18,4 +18,6 @@ export class ReservationEntity {
   @Column("boolean") confirmed!: boolean;
   @Column("boolean") pinned!: boolean;
   @Column("boolean") offline!: boolean;
+  @Column("text", { name: "last_location", nullable: true }) lastLocation!: string | null;
+  @Column("text", { nullable: true }) station!: string | null;
 }

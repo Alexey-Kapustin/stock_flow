@@ -1,3 +1,4 @@
+import { config } from "@configuration/config.service";
 import { Failure } from "@configuration/errors";
 import { id, type Role, roles } from "@contracts";
 import { apiClient } from "@contracts/access";
@@ -7,13 +8,6 @@ import { z } from "zod";
 
 export type Identity = Actor & { roles: Role[] };
 
-export function issuer() {
-  const url = process.env.KEYCLOAK_ISSUER;
-  if (!url) throw new Error("KEYCLOAK_ISSUER is required");
-  return url;
-}
-
-// Group paths are /merchant or /merchant/warehouse. Require exactly one membership.
 const group = z.preprocess(
   (path) => (typeof path === "string" ? path.split("/") : undefined),
   z.tuple([z.literal(""), id, id.optional()]),
@@ -60,9 +54,10 @@ export function keycloakVerifier(issuer: string, keys: JWTVerifyGetKey) {
 let verify: ReturnType<typeof keycloakVerifier> | undefined;
 export function authenticate(token: string, allowed: Role[]) {
   if (!verify) {
-    const realm = process.env.KEYCLOAK_INTERNAL_ISSUER ?? issuer();
+    const issuer = config.getOrThrow("KEYCLOAK_ISSUER");
+    const realm = config.get("KEYCLOAK_INTERNAL_ISSUER") ?? issuer;
     const keys = createRemoteJWKSet(new URL(`${realm}/protocol/openid-connect/certs`), { timeoutDuration: 2000 });
-    verify = keycloakVerifier(issuer(), keys);
+    verify = keycloakVerifier(issuer, keys);
   }
   return verify(token, allowed);
 }

@@ -1,6 +1,6 @@
 import { missing } from "@configuration/errors";
 import { internal } from "@configuration/http";
-import { type FulfillmentAction, reservation } from "@contracts";
+import { type FulfillmentAction, reservation, type Station } from "@contracts";
 import type { Actor } from "@contracts/documents";
 import { product } from "@contracts/responses";
 import { Injectable } from "@nestjs/common";
@@ -33,8 +33,8 @@ export class ShipmentClient {
   products(who: Actor) {
     return internal(product.array(), "catalog", "/internal/products", who.merchant, who.actor);
   }
-  pack(who: Actor, id: string, key: string) {
-    return this.change(who, id, key, { type: "pack", station: "DOCK-2" });
+  pack(who: Actor, id: string, key: string, station: Station) {
+    return this.change(who, id, key, { type: "pack", station });
   }
   dispatch(who: Actor, id: string, key: string) {
     return this.change(who, id, key, { type: "dispatch", carrier: "virtual-carrier" });

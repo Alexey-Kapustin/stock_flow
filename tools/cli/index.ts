@@ -5,6 +5,7 @@ import { replay } from "@messaging";
 import { load, simulate } from "@simulator";
 import { partialReturn } from "@simulator/network";
 import { compete } from "@simulator/replan";
+import { routeReport } from "@simulator/route-report";
 import { client, optionalResource, type Tenant } from "@testing/client";
 import { token } from "@testing/token";
 import { Command, Option } from "commander";
@@ -26,17 +27,32 @@ program
     console.log(await token(program.opts<{ merchant: Tenant }>().merchant, role, warehouse));
   });
 
-const scenarios = ["single-order", "lost-scan-response", "partial-return", "split-order-replan", "load"] as const;
-type Simulation = { scenario: (typeof scenarios)[number]; seed: number; orders: number; concurrency: number };
+const scenarios = [
+  "single-order",
+  "lost-scan-response",
+  "partial-return",
+  "split-order-replan",
+  "load",
+  "picking-route",
+] as const;
+type Simulation = {
+  scenario: (typeof scenarios)[number];
+  seed: number;
+  orders: number;
+  concurrency: number;
+  warehouse: string;
+};
 
 program
   .command("simulate")
   .addOption(new Option("--scenario <name>").choices(scenarios).default("single-order"))
   .option("--seed <number>", "random seed", Number, 1042)
-  .option("--orders <number>", "load test size", Number, 100)
+  .option("--orders <number>", "number of orders for load or picking-route", Number, 100)
+  .option("--warehouse <warehouse-id>", "warehouse for picking-route", "WH-MSK-01")
   .option("--concurrency <number>", "parallel orders", Number, 16)
-  .action(async ({ scenario, seed, orders, concurrency }: Simulation) => {
-    if (scenario === "split-order-replan") print(await compete(seed));
+  .action(async ({ scenario, seed, orders, concurrency, warehouse }: Simulation) => {
+    if (scenario === "picking-route") print(await routeReport(api(), warehouse, seed, orders));
+    else if (scenario === "split-order-replan") print(await compete(seed));
     else if (scenario === "partial-return") print(await partialReturn(seed));
     else if (scenario === "load") print(await load(seed, orders, concurrency));
     else print(await simulate(scenario, seed));

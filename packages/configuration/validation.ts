@@ -24,6 +24,7 @@ export class IdPipe implements PipeTransform {
   }
 }
 export type Input<S extends z.ZodType> = z.output<S>;
+export const responseSchema = (schema: z.ZodType) => z.toJSONSchema(schema, { target: "openapi-3.0" }) as SchemaObject;
 
 export function Command(schema: z.ZodType) {
   return applyDecorators(
@@ -42,7 +43,6 @@ export function Command(schema: z.ZodType) {
   );
 }
 
-// Public commands have already passed @Command. Internal routes supply their own schema.
 export function CommandBody(schema?: z.ZodType) {
   return createParamDecorator((_, ctx) => {
     const body = ctx.switchToHttp().getRequest<FastifyRequest>().body;

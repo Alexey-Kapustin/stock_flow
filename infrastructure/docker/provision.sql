@@ -1,8 +1,8 @@
 select format('create role %I login password %L', r, r || '-local')
-from unnest(array['catalog','receiving','packing','shipping','returns','billing','analytics','keycloak']) r
+from unnest(array['catalog','receiving','packing','shipping','returns','billing','analytics','customers','logistics','keycloak']) r
 where not exists(select from pg_roles where rolname=r) \gexec
 select format('create schema if not exists %I authorization %I',r,r)
-from unnest(array['catalog','receiving','packing','shipping','returns','billing','analytics','keycloak']) r \gexec
+from unnest(array['catalog','receiving','packing','shipping','returns','billing','analytics','customers','logistics','keycloak']) r \gexec
 
 -- One-time copy when upgrading a pre-split local database.
 do $$

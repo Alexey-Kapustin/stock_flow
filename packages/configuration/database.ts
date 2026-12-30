@@ -1,19 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { config } from "@configuration/config.service";
 import { conflict } from "@configuration/errors";
 import { fingerprint } from "@contracts/fingerprint";
 import type { JsonObject, JsonValue } from "@contracts/json";
-import { DataSource, type EntityManager, MigrationExecutor, type MigrationInterface } from "typeorm";
+import { DataSource, type EntityManager, MigrationExecutor } from "typeorm";
 
 export { fingerprint };
 export type Db = DataSource;
 export type Tx = EntityManager;
-// PostgreSQL UPDATE and DELETE via TypeORM's SQL tag return a pair, even without RETURNING.
+
 export type PgMutation<T = unknown> = [rows: T[], affected: number];
 export type DatabaseOptions = {
+  directory?: string;
   entities?: (new () => object)[];
-  migrations?: (new () => MigrationInterface)[];
   url?: string;
   schema?: string;
 };
@@ -24,15 +25,19 @@ export function requiredRow<T>(rows: T[]): T {
   return row;
 }
 
-export function database({ entities, migrations, url = process.env.DATABASE_URL, schema }: DatabaseOptions = {}) {
-  if (!url) throw new Error("DATABASE_URL is required");
+export function database({
+  directory,
+  entities,
+  url = config.getOrThrow("DATABASE_URL"),
+  schema,
+}: DatabaseOptions = {}) {
   if (schema && !/^[a-z_][a-z0-9_]*$/.test(schema)) throw new Error("Invalid schema");
   return new DataSource({
     type: "postgres",
     url,
     schema,
     entities,
-    migrations,
+    migrations: directory ? [join(directory, "*.{ts,js}")] : [],
     synchronize: false,
     migrationsRun: false,
     migrationsTableName: "typeorm_migrations",
@@ -60,7 +65,6 @@ export async function migrate(db: Db, directory: string) {
       await tx.query(await readFile(file, "utf8"));
       await tx.sql`insert into schema_migrations values (${name})`;
     }
-    // Both histories share the same transaction, search path, and advisory lock.
     await new MigrationExecutor(db, tx.queryRunner).executePendingMigrations();
   });
 }

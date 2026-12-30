@@ -1,9 +1,13 @@
 import { CurrentUser, IdempotencyKey, type Identity, InternalActor } from "@configuration/auth";
-import { Command, CommandBody, IdPipe, type Input } from "@configuration/validation";
+import { Filters } from "@configuration/lists";
+import { Command, CommandBody, IdPipe, type Input, responseSchema } from "@configuration/validation";
 import { claim, empty, scan, shortage } from "@contracts";
 import type { Actor } from "@contracts/documents";
+import { taskRoute } from "@contracts/layout";
 import { sync } from "@contracts/network";
+import { conflictList, conflictQuery, taskQuery, taskResponse } from "@contracts/warehouse-lists";
 import { Controller, Get, Param, Post } from "@nestjs/common";
+import { ApiConflictResponse, ApiOkResponse } from "@nestjs/swagger";
 import { PickingService } from "@picking/services/picking.service";
 
 @Controller()
@@ -16,8 +20,15 @@ export class TasksController {
   }
 
   @Get("v1/tasks")
-  tasks(@CurrentUser() who: Identity) {
-    return this.picking.list(who);
+  @ApiOkResponse({ schema: responseSchema(taskResponse) })
+  tasks(@CurrentUser() who: Identity, @Filters(taskQuery) query: Input<typeof taskQuery>) {
+    return this.picking.list(who, query);
+  }
+
+  @Get("v1/tasks/conflicts")
+  @ApiOkResponse({ schema: responseSchema(conflictList) })
+  queue(@CurrentUser("supervisor") who: Identity, @Filters(conflictQuery) query: Input<typeof conflictQuery>) {
+    return this.picking.queue(who, query);
   }
 
   @Get("v1/tasks/:id")
@@ -86,6 +97,8 @@ export class TasksController {
   }
 
   @Get("v1/tasks/:id/route")
+  @ApiOkResponse({ schema: responseSchema(taskRoute) })
+  @ApiConflictResponse({ description: "NO_PICKING_ROUTE или INVALID_RESERVATION_STATE" })
   route(@CurrentUser() who: Identity, @Param("id", IdPipe) value: string) {
     return this.picking.route(who, value);
   }

@@ -1,9 +1,15 @@
 import { type Db, identifier, lock, once, type PgMutation, type Tx } from "@configuration/database";
+import { listPage } from "@configuration/lists";
 import { DATABASE } from "@configuration/tokens";
+import type { OrderStatus } from "@contracts";
+import type { RecipientDetails } from "@contracts/delivery";
+import type { OrderQuery } from "@contracts/order-list";
 import { publish } from "@messaging";
 import { Inject, Injectable } from "@nestjs/common";
 import { OrderEntity } from "@order/entities/order.entity";
 import { OrderLineEntity } from "@order/entities/order-line.entity";
+import { deliveryEstimate } from "@order/models/delivery";
+import type { Shipment } from "@order/models/plan";
 import { allowedFrom } from "@order/models/transitions";
 import type { ClaimedJob, Detail, Orders, OrderTransaction, ProjectOrder, Row } from "@order/services/types";
 
@@ -19,7 +25,7 @@ function orderTransaction(tx: Tx): OrderTransaction {
         })) ?? undefined
       );
     },
-    async create(merchant, hash, payload) {
+    async create(merchant, hash, payload, details) {
       const orderId = identifier("ORD");
       await tx.insert(OrderEntity, {
         id: orderId,
@@ -35,6 +41,13 @@ function orderTransaction(tx: Tx): OrderTransaction {
         OrderLineEntity,
         payload.items.map(({ sku, quantity }) => ({ orderId, sku, quantity })),
       );
+      if (details) {
+        const { customerId, customer, delivery, estimatedDeliveryAt } = details;
+        await tx.sql`insert into order_recipients (order_id,customer_id,recipient,next_sync)
+          values (${orderId},${customerId},${JSON.stringify(customer)}::jsonb,case when ${customerId}::text is null then null else now() end)`;
+        await tx.sql`insert into order_delivery (order_id,delivery,estimated_delivery_at)
+          values (${orderId},${JSON.stringify(delivery)}::jsonb,${estimatedDeliveryAt})`;
+      }
       return orderId;
     },
     ...orderProjection(tx),
@@ -63,6 +76,93 @@ function orderTransaction(tx: Tx): OrderTransaction {
 @Injectable()
 export class OrdersRepository implements Orders {
   constructor(@Inject(DATABASE) private readonly db: Db) {}
+
+  async submitted(merchant: string, key: string, externalId: string) {
+    const [row] = await this.db.sql<{ found: boolean }[]>`select
+      exists(select 1 from commands where merchant_id=${merchant} and kind='create-order' and key=${key})
+      or exists(select 1 from orders where merchant=${merchant} and external_id=${externalId}) as found`;
+    return row?.found;
+  }
+  async recipient(merchant: string, id: string): Promise<RecipientDetails | undefined> {
+    type Snapshot = Omit<RecipientDetails, "estimatedDeliveryAt"> & {
+      estimatedDeliveryAt: Date | null;
+      shipments: Shipment[] | null;
+      status: OrderStatus;
+    };
+    const [row] = await this.db.sql<Snapshot[]>`select r.customer_id as "customerId", r.recipient as customer,
+      d.delivery,d.estimated_delivery_at as "estimatedDeliveryAt",o.allocation->'shipments' as shipments,o.status
+      from orders o join order_recipients r on r.order_id=o.id join order_delivery d on d.order_id=o.id
+      where o.id=${id} and o.merchant=${merchant}`;
+    if (!row) return;
+    const { estimatedDeliveryAt, shipments, status, ...data } = row;
+    return { ...data, estimatedDeliveryAt: deliveryEstimate(status, estimatedDeliveryAt, shipments) };
+  }
+  async list(merchant: string, q: OrderQuery) {
+    type Row = {
+      orderId: string;
+      externalOrderId: string;
+      createdAt: Date;
+      status: OrderStatus;
+      city: string | null;
+      deliveryType: RecipientDetails["delivery"]["type"] | null;
+      shipBy: Date | null;
+      estimatedDeliveryAt: Date | null;
+      shipments: Shipment[] | null;
+      shipmentCount: number | null;
+    };
+    const {
+      cursor,
+      limit,
+      orderId,
+      externalOrderId,
+      status,
+      customerId,
+      cityId,
+      deliveryType,
+      warehouseId,
+      createdFrom,
+      createdTo,
+    } = q;
+    const rows = await this.db.sql<Row[]>`
+      select o.id as "orderId",o.external_id as "externalOrderId",o.created_at as "createdAt",o.status,
+        o.request->'destination'->>'city' as city,d.delivery->>'type' as "deliveryType",o.ship_by as "shipBy",
+        d.estimated_delivery_at as "estimatedDeliveryAt",o.allocation->'shipments' as shipments,
+        coalesce(jsonb_array_length(o.allocation->'shipments'),case when o.shipment_id is not null then 1 end) as "shipmentCount"
+      from orders o left join order_delivery d on d.order_id=o.id
+      where o.merchant=${merchant}
+        and (${cursor ?? null}::text is null or (o.created_at,o.id)<(
+          select p.created_at,p.id from orders p where p.merchant=${merchant} and p.id=${cursor ?? null}))
+        and (${orderId ?? null}::text is null or o.id=${orderId ?? null})
+        and (${externalOrderId ?? null}::text is null or o.external_id=${externalOrderId ?? null})
+        and (${status ?? null}::text is null or o.status=${status ?? null})
+        and (${customerId ?? null}::text is null or exists(select 1 from order_recipients r
+          where r.order_id=o.id and r.customer_id=${customerId ?? null}))
+        and (${cityId ?? null}::text is null or d.delivery->>'cityId'=${cityId ?? null})
+        and (${deliveryType ?? null}::text is null or d.delivery->>'type'=${deliveryType ?? null})
+        and (${warehouseId ?? null}::text is null or o.warehouse=${warehouseId ?? null}
+          or o.allocation->'shipments' @> ${JSON.stringify([{ warehouseId }])}::jsonb)
+        and (${createdFrom ?? null}::timestamptz is null or o.created_at>=${createdFrom ?? null})
+        and (${createdTo ?? null}::timestamptz is null or o.created_at<${createdTo ?? null})
+      order by o.created_at desc,o.id desc limit ${limit + 1}`;
+    return listPage(
+      "orders",
+      rows.map(({ shipments, estimatedDeliveryAt, ...row }) => ({
+        ...row,
+        estimatedDeliveryAt: deliveryEstimate(row.status, estimatedDeliveryAt, shipments),
+      })),
+      limit,
+      (row) => row.orderId,
+    );
+  }
+  async history(merchant: string, customerId: string, limit: number, before?: string) {
+    return this.db.sql<{ orderId: string; externalOrderId: string; createdAt: Date; status: OrderStatus }[]>`
+      select o.id as "orderId",o.external_id as "externalOrderId",o.created_at as "createdAt",o.status
+      from order_recipients r join orders o on o.id=r.order_id
+      where o.merchant=${merchant} and r.customer_id=${customerId}
+        and (${before ?? null}::text is null or r.revision < (select x.revision from order_recipients x
+          where x.customer_id=r.customer_id and x.order_id=${before ?? null}))
+      order by r.revision desc limit ${limit}`;
+  }
 
   async atWarehouse(merchant: string, id: string, warehouse: string) {
     return this.db.getRepository(OrderEntity).existsBy({ merchant, id, warehouse });

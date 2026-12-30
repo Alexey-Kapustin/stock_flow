@@ -1,5 +1,7 @@
-import { conflict, invalid, missing } from "@configuration/errors";
+import { conflict, Failure, invalid, missing } from "@configuration/errors";
+import { listPage, warehouseScope } from "@configuration/lists";
 import type { putaway, ShippingRate } from "@contracts";
+import type { receiptQuery } from "@contracts/document-lists";
 import type { Actor } from "@contracts/documents";
 import { fingerprint } from "@contracts/fingerprint";
 import type { Once } from "@contracts/json";
@@ -7,7 +9,7 @@ import type { ReturnedStock, StorageLimit } from "@contracts/network";
 import type { OperationResult, Product, PutawayResult, ReceiveResult, StorageCell } from "@contracts/responses";
 import { Injectable } from "@nestjs/common";
 import { DirectoryClient, InventoryClient } from "@receiving/clients/receiving.client";
-import { discrepancies, type Receipt, type ReceiptRecord } from "@receiving/models/receipt";
+import { discrepancies, type Receipt, type ReceiptRecord, receiptSummary } from "@receiving/models/receipt";
 import { ReceiptsRepository, received, receiving } from "@receiving/repositories/receipts.repository";
 import { jobActor, OperationJobs } from "@resilience/jobs";
 import type { z } from "zod";
@@ -23,7 +25,7 @@ export interface ReceivingTransaction {
 }
 export interface Directory {
   rates(merchant: string): Promise<ShippingRate[]>;
-  storage(merchant: string, warehouse: string): Promise<StorageCell[]>;
+  storage(merchant: string, warehouse: string, locations: string[]): Promise<StorageCell[]>;
   products(merchant: string): Promise<Product[]>;
 }
 export interface Inventory {
@@ -85,12 +87,42 @@ export class ReceivingService {
       },
     );
   }
+  async list(who: Actor, query: z.infer<typeof receiptQuery>) {
+    if (!who.warehouse) throw missing("WAREHOUSE_NOT_FOUND");
+    warehouseScope(who, query.warehouseId);
+    const rows = await this.store.list(who.merchant, who.warehouse, query);
+    return listPage("receipts", rows.map(receiptSummary), query.limit, (row) => row.receiptId);
+  }
+  async get(who: Actor, id: string) {
+    if (!who.warehouse) throw missing("RECEIPT_NOT_FOUND");
+    const row = await this.store.detail(who.merchant, who.warehouse, id);
+    if (!row) throw missing("RECEIPT_NOT_FOUND");
+    const balances = row.status === "PENDING" ? [] : await this.inventory.remaining(who, id);
+    const items = row.payload.items.map((line) => {
+      const remaining = balances.find((b) => b.sku === line.sku && b.lot === line.lot)?.remaining ?? null;
+      const good = line.quantity - line.damaged;
+      if (row.status !== "PENDING" && (remaining === null || remaining > good))
+        throw new Failure(502, "INVALID_DEPENDENCY_RESPONSE");
+      return {
+        ...line,
+        expectedQuantity: line.expectedQuantity ?? line.quantity,
+        remaining,
+        placed: remaining === null ? null : good - remaining,
+      };
+    });
+    return { ...receiptSummary(row), items };
+  }
   private async limits(merchant: string, warehouse: string, items: { location: string }[]) {
     const locations = new Set(items.map((item) => item.location));
-    const cells = (await this.directory.storage(merchant, warehouse)).filter((cell) => locations.has(cell.location));
+    const cells = (await this.directory.storage(merchant, warehouse, [...locations])).filter((cell) =>
+      locations.has(cell.location),
+    );
     if (locations.size !== cells.length) throw conflict("INVALID_STORAGE_LOCATION");
     const skus = Object.fromEntries(
-      (await this.directory.products(merchant)).map(({ sku, weight, volume }) => [sku, { weight, volume }]),
+      (await this.directory.products(merchant)).map(({ sku, weight, volume, width, depth, height }) => [
+        sku,
+        { weight, volume, dimensions: { width, depth, height } },
+      ]),
     );
     return cells.map((cell) => ({ ...cell, skus }));
   }

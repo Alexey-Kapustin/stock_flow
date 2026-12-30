@@ -1,3 +1,4 @@
+import { ConfigService, config } from "@configuration/config.service";
 import { OutboxService } from "@messaging/outbox.service";
 import type { INestApplication } from "@nestjs/common";
 import { type KafkaOptions, Transport } from "@nestjs/microservices";
@@ -5,13 +6,13 @@ import { log } from "@observability";
 import { startTask, task } from "@resilience/worker";
 import { type Consumer, type Kafka, logLevel, type Producer } from "kafkajs";
 
-export function kafkaOptions(groupId: string): KafkaOptions {
+export function kafkaOptions(groupId: string, settings: ConfigService = config): KafkaOptions {
   return {
     transport: Transport.KAFKA,
     options: {
       client: {
         clientId: groupId,
-        brokers: (process.env.KAFKA_BROKERS ?? "localhost:9092").split(","),
+        brokers: settings.get("KAFKA_BROKERS"),
         connectionTimeout: 2000,
         requestTimeout: 3000,
         retry: { retries: 2 },
@@ -26,7 +27,7 @@ export function kafkaOptions(groupId: string): KafkaOptions {
 }
 
 export function connectKafka(app: INestApplication, groupId: string) {
-  const transport = app.connectMicroservice<KafkaOptions>(kafkaOptions(groupId));
+  const transport = app.connectMicroservice<KafkaOptions>(kafkaOptions(groupId, app.get(ConfigService)));
   const outbox = app.get(OutboxService);
   let running = false;
   let cleanup: Promise<PromiseSettledResult<void>[]> | undefined;

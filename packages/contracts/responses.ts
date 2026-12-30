@@ -1,4 +1,5 @@
 import { id, orderStatuses, proposal, reservation } from "@contracts";
+import { dimensions, type WarehouseLayout } from "@contracts/layout";
 import { shipment } from "@contracts/network";
 import { z } from "zod";
 
@@ -17,16 +18,12 @@ export const storageCell = z.object({
   location: id,
   maxWeight: z.int().positive(),
   maxVolume: z.int().positive(),
+  dimensions: dimensions.optional(),
   x: z.int(),
   y: z.int(),
 });
 export type StorageCell = z.infer<typeof storageCell>;
-export type WarehouseLocation = Omit<StorageCell, "location"> & {
-  zone: string;
-  id: string;
-  kind: string;
-  blocked: boolean;
-};
+export type WarehouseLocation = WarehouseLayout["locations"][number];
 
 export const operation = z.object({
   operationId: id,
@@ -42,7 +39,10 @@ export const putawayResult = z.object({ receiptId: id, status: z.enum(["PLACED",
 export type ReceiveResult = z.infer<typeof receiveResult>;
 export type PutawayResult = z.infer<typeof putawayResult>;
 
-export const allocationResult = z.object({ proposal: proposal.nullable() });
+export const allocationResult = z.object({
+  proposal: proposal.nullable(),
+  reason: z.enum(["DELIVERY_UNAVAILABLE", "INSUFFICIENT_STOCK"]).optional(),
+});
 export const reserveResult = z.discriminatedUnion("status", [
   z.object({ status: z.literal("RESERVED"), reservation }),
   z.object({ status: z.literal("REJECTED"), reason: z.string() }),

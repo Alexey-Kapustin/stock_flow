@@ -1,3 +1,4 @@
+import { config } from "@configuration/config.service";
 import type { JsonObject } from "@contracts/json";
 import { context, isSpanContextValid, propagation, SpanStatusCode, trace } from "@opentelemetry/api";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
@@ -5,12 +6,15 @@ import { NodeSDK } from "@opentelemetry/sdk-node";
 import pino from "pino";
 import { Counter, collectDefaultMetrics, Gauge, Histogram, Registry } from "prom-client";
 
+let serviceName = config.get("OTEL_SERVICE_NAME");
 export function telemetry(service: string) {
-  process.env.OTEL_SERVICE_NAME ??= service;
+  serviceName ??= service;
+  const endpoint = config.get("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT");
   const sdk = new NodeSDK({
-    traceExporter: process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT ? new OTLPTraceExporter() : undefined,
+    serviceName,
+    traceExporter: endpoint ? new OTLPTraceExporter({ url: endpoint }) : undefined,
   });
-  if (process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) sdk.start();
+  if (endpoint) sdk.start();
   return sdk;
 }
 
@@ -54,7 +58,7 @@ export const outboxAge = new Gauge({
   registers: [registry],
 });
 export const logger = pino({
-  level: process.env.LOG_LEVEL ?? "info",
+  level: config.get("LOG_LEVEL"),
   messageKey: "message",
   timestamp: pino.stdTimeFunctions.isoTime,
   formatters: {
@@ -63,7 +67,7 @@ export const logger = pino({
   mixin() {
     const span = trace.getActiveSpan()?.spanContext();
     return {
-      ...(process.env.OTEL_SERVICE_NAME ? { service: process.env.OTEL_SERVICE_NAME } : {}),
+      ...(serviceName ? { service: serviceName } : {}),
       ...(span && isSpanContextValid(span) ? { traceId: span.traceId, spanId: span.spanId } : {}),
     };
   },

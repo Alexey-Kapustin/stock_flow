@@ -1,6 +1,7 @@
 import { route } from "@api-gateway/services/router";
+import { ConfigService, type Service } from "@configuration/config.service";
 import { Failure } from "@configuration/errors";
-import { httpFetch, type Service, serviceUrl } from "@configuration/http";
+import { httpFetch } from "@configuration/http";
 import { Injectable } from "@nestjs/common";
 import { traceHeaders } from "@observability";
 import { guarded, retryAfter } from "@resilience/policy";
@@ -8,11 +9,13 @@ import type { FastifyRequest } from "fastify";
 
 @Injectable()
 export class ProxyService {
+  constructor(private readonly config: ConfigService) {}
+
   async forward(req: FastifyRequest) {
     const target = route(req.url);
     const send = (service: Service, check = false) =>
       guarded(service, check ? 3000 : 30000, async (signal, end) => {
-        const response = await httpFetch(serviceUrl(service) + (check ? "/v1/me" : req.url), {
+        const response = await httpFetch(this.config.serviceUrl(service) + (check ? "/v1/me" : req.url), {
           method: check ? "GET" : req.method,
           headers: {
             ...traceHeaders(),

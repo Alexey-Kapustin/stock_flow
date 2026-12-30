@@ -2,7 +2,7 @@ import type { Db } from "@configuration/database";
 import { DATABASE } from "@configuration/tokens";
 import type { Availability } from "@contracts";
 import type { Operation } from "@contracts/responses";
-import { StockBalanceEntity } from "@inventory/entities/stock-balance.entity";
+import type { BalanceQuery, MovementQuery, RecountQuery } from "@contracts/warehouse-lists";
 import { StockDisputeEntity } from "@inventory/entities/stock-dispute.entity";
 import { auditStock } from "@inventory/repositories/stock-audit";
 import type { Balance, Difference, Movement, Recount } from "@inventory/services/types";
@@ -13,15 +13,39 @@ import { IsNull, MoreThan } from "typeorm";
 export class LedgerRepository {
   constructor(@Inject(DATABASE) private readonly db: Db) {}
 
-  balances(merchant: string, warehouseId?: string, sku?: string): Promise<Balance[]> {
-    return this.db.getRepository(StockBalanceEntity).find({
-      select: { warehouseId: true, sku: true, lot: true, location: true, state: true, quantity: true },
-      where: { merchant, quantity: MoreThan(0), ...(warehouseId && { warehouseId }), ...(sku && { sku }) },
-      order: { warehouseId: "ASC", sku: "ASC", lot: "ASC", location: "ASC", state: "ASC" },
-    });
+  balances(merchant: string, { warehouseId, sku, lot, location, state, cursor, limit }: BalanceQuery = {}) {
+    const [w, s, l, p, t] = cursor?.split("~") ?? ["", "", "", "", ""];
+    return this.db.sql<Balance[]>`
+      select warehouse as "warehouseId",sku,lot,location,state,quantity from stock_balances
+      where merchant=${merchant} and quantity>0
+        and (warehouse,sku,lot,location,state)>(${w},${s},${l},${p},${t})
+        and (${warehouseId ?? null}::text is null or warehouse=${warehouseId ?? null})
+        and (${sku ?? null}::text is null or sku=${sku ?? null})
+        and (${lot ?? null}::text is null or lot=${lot ?? null})
+        and (${location ?? null}::text is null or location=${location ?? null})
+        and (${state ?? null}::text is null or state=${state ?? null})
+      order by warehouse,sku,lot,location,state limit ${limit ? limit + 1 : null}`;
   }
 
-  async movements(merchant: string, orderId?: string, warehouse?: string) {
+  async movements(
+    merchant: string,
+    {
+      orderId,
+      warehouseId: warehouse,
+      partId,
+      operationId,
+      receiptId,
+      actor,
+      kind,
+      sku,
+      lot,
+      location,
+      createdFrom,
+      createdTo,
+      cursor,
+      limit,
+    }: MovementQuery,
+  ) {
     const rows = await this.db.sql<Movement[]>`
       select id::text, operation_id as "operationId", kind, warehouse as "warehouseId", sku, lot, quantity,
         source, source_state as "sourceState", destination, destination_state as "destinationState",
@@ -30,7 +54,18 @@ export class LedgerRepository {
         using (merchant,order_id) where merchant = ${merchant}
         and (${orderId ?? null}::text is null or coalesce(r.parent_id,order_id) = ${orderId ?? null})
         and (${warehouse ?? null}::text is null or warehouse = ${warehouse ?? null})
-      order by stock_movements.id
+        and stock_movements.id>${cursor ?? "0"}::bigint
+        and (${partId ?? null}::text is null or (r.plan_id is not null and order_id=${partId ?? null}))
+        and (${operationId ?? null}::text is null or operation_id=${operationId ?? null})
+        and (${receiptId ?? null}::text is null or receipt_id=${receiptId ?? null})
+        and (${actor ?? null}::text is null or actor=${actor ?? null})
+        and (${kind ?? null}::text is null or kind=${kind ?? null})
+        and (${sku ?? null}::text is null or sku=${sku ?? null})
+        and (${lot ?? null}::text is null or lot=${lot ?? null})
+        and (${location ?? null}::text is null or source=${location ?? null} or destination=${location ?? null})
+        and (${createdFrom ?? null}::timestamptz is null or occurred_at>=${createdFrom ?? null})
+        and (${createdTo ?? null}::timestamptz is null or occurred_at<${createdTo ?? null})
+      order by stock_movements.id limit ${limit ? limit + 1 : null}
     `;
     return rows;
   }
@@ -61,6 +96,10 @@ export class LedgerRepository {
     return { warehouseId: warehouse, consistent: differences.length === 0, differences };
   }
 
+  remaining(merchant: string, id: string) {
+    return this.db.sql<{ sku: string; lot: string; remaining: number }[]>`
+      select sku,lot,remaining from receipt_lines where merchant=${merchant} and receipt_id=${id}`;
+  }
   async operations(merchant: string, order: string) {
     return this.db.sql<Operation[]>`select operation_id as "operationId", kind, sum(quantity)::float8 as quantity
         from stock_movements m where m.merchant=${merchant} and kind in ('SHIP','RESTOCK','WRITE_OFF')
@@ -72,10 +111,11 @@ export class LedgerRepository {
     return this.db.sql<Availability[]>`select warehouse as "warehouseId", sku, sum(quantity)::float8 as quantity
         from reservable where merchant = ${merchant} group by warehouse, sku`;
   }
-  recounts(merchant: string, warehouse: string): Promise<Recount[]> {
+  recounts(merchant: string, warehouse: string, { limit, cursor, ...filters }: RecountQuery): Promise<Recount[]> {
     return this.db.getRepository(StockDisputeEntity).find({
       select: { id: true, warehouse: true, sku: true, lot: true, location: true, quantity: true, orderId: true },
-      where: { merchant, warehouse, resolvedAt: IsNull() },
+      where: { merchant, warehouse, resolvedAt: IsNull(), ...filters, ...(cursor && { id: MoreThan(cursor) }) },
+      take: limit ? limit + 1 : undefined,
       order: { id: "ASC" },
     });
   }

@@ -18,6 +18,6 @@ export class PackingController {
     @IdempotencyKey() key: string,
     @CommandBody() body: Input<typeof request>,
   ) {
-    return this.packing.pack(who, value, key, body.measuredWeight);
+    return this.packing.pack(who, value, key, body.station, body.measuredWeight);
   }
 }

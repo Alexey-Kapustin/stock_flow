@@ -1,20 +1,17 @@
 import { z } from "zod";
 import { roleNames } from "./access";
+import { coordinates, customer, delivery, deliveryPlan } from "./delivery";
+import { id, item, orderItems, quantity, timestamp } from "./primitives";
 
 export { demoWarehouses, type Role, warehouseId } from "./access";
 
 export const roles = z.enum(roleNames);
-export const id = z
-  .string()
-  .min(1)
-  .max(120)
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/);
-export const quantity = z.number().int().min(1).max(1_000_000);
-const timestamp = z.iso.datetime({ offset: true });
+export { id, item, quantity };
 export const receivingLocation = "RECEIVING";
 export const quarantineLocation = "Q-01";
 export const shippingLocation = "DOCK-2";
-export const item = z.strictObject({ sku: id, quantity });
+export const station = z.enum([shippingLocation, "DOCK-1"]);
+export type Station = z.infer<typeof station>;
 const stockItem = item.extend({ lot: id });
 export const receipt = z
   .strictObject({
@@ -50,13 +47,21 @@ export const putaway = z.strictObject({
 export const order = z
   .strictObject({
     externalOrderId: id,
+    customer: customer.optional(),
+    delivery: delivery.optional(),
     warehouseId: id.optional(),
     destination: z.strictObject({ city: z.string().trim().min(1).max(120), pickupPointId: id.optional() }).optional(),
     allowSplit: z.boolean().optional(),
     shipBy: timestamp.optional(),
-    items: z.array(item).min(1).max(100),
+    items: orderItems,
   })
-  .refine((value) => new Set(value.items.map((line) => line.sku)).size === value.items.length, "Duplicate order SKU");
+  .refine((value) => !!value.customer === !!value.delivery, "Send both customer and delivery")
+  .refine((value) => !value.delivery || !value.destination, "Conflicting delivery formats")
+  .refine(
+    (value) =>
+      !value.shipBy || !value.delivery?.deliverBy || Date.parse(value.shipBy) <= Date.parse(value.delivery.deliverBy),
+    "shipBy must not exceed deliverBy",
+  );
 export const scan = z.strictObject({
   scanId: id,
   lineId: id,
@@ -66,7 +71,7 @@ export const scan = z.strictObject({
 });
 export const shortage = z.strictObject({ lineId: id, quantity });
 export const claim = z.strictObject({ tote: id, offline: z.boolean().optional() });
-export const pack = z.strictObject({ station: z.literal(shippingLocation) });
+export const pack = z.strictObject({ station });
 export const dispatch = z.strictObject({ carrier: z.literal("virtual-carrier") });
 export const empty = z.strictObject({});
 export const stockStates = [
@@ -110,6 +115,8 @@ export const reservation = z.object({
   version: z.number().int().positive(),
   lines: z.array(reservationLine),
   offline: z.boolean().optional(),
+  lastLocation: id.optional(),
+  station: station.optional(),
   worker: id.nullable(),
   tote: id.nullable(),
   carrier: id.nullable(),
@@ -172,6 +179,8 @@ export const shippingRate = z.object({
   distanceKm: z.int().nonnegative(),
 });
 export type ShippingRate = z.infer<typeof shippingRate>;
+export const warehouseOrigin = shippingRate.extend({ ...coordinates.shape, cityId: id, name: z.string() });
+export type WarehouseOrigin = z.infer<typeof warehouseOrigin>;
 export const availability = z.object({ warehouseId: id, sku: id, quantity: z.int().nonnegative() });
 export type Availability = z.infer<typeof availability>;
 
@@ -194,7 +203,16 @@ export type OrderStatus = z.infer<typeof orderStatuses>;
 export type Demand = z.infer<typeof item>;
 export const proposal = z.object({
   cost: z.int().nonnegative(),
-  parts: z.array(z.object({ warehouseId: id, items: order.shape.items })).min(1),
+  parts: z
+    .array(
+      z.object({
+        warehouseId: id,
+        items: order.shape.items,
+        estimatedDeliveryAt: timestamp.optional(),
+        distanceKm: z.int().nonnegative().optional(),
+      }),
+    )
+    .min(1),
 });
 export type Proposal = z.infer<typeof proposal>;
 export type PlanCommand = z.infer<typeof planCommand>;
@@ -204,5 +222,6 @@ export const allocationRequest = z.strictObject({
   allowSplit: order.shape.allowSplit,
   shipBy: order.shape.shipBy,
   destination: order.shape.destination,
+  deliveryPlan: deliveryPlan.optional(),
 });
 export type AllocationRequest = z.infer<typeof allocationRequest>;

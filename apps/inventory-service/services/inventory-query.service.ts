@@ -1,23 +1,34 @@
 import type { Identity } from "@configuration/auth";
 import { missing } from "@configuration/errors";
+import { listPage, pageSize, warehouseScope } from "@configuration/lists";
+import type { BalanceQuery, MovementQuery, RecountQuery } from "@contracts/warehouse-lists";
 import { LedgerRepository } from "@inventory/repositories/ledger.repository";
 import { Injectable } from "@nestjs/common";
-
-function warehouseScope(who: Identity, requested?: string) {
-  if (who.warehouse && requested && requested !== who.warehouse) throw missing("WAREHOUSE_NOT_FOUND");
-  return who.warehouse ?? requested;
-}
 
 @Injectable()
 export class InventoryQueryService {
   constructor(private readonly ledger: LedgerRepository) {}
 
-  balances(who: Identity, warehouse?: string, sku?: string) {
-    return this.ledger.balances(who.merchant, warehouseScope(who, warehouse), sku);
+  balances(who: Identity, query: BalanceQuery = {}) {
+    const warehouseId = warehouseScope(who, query.warehouseId);
+    const limit = pageSize(query);
+    return this.ledger
+      .balances(who.merchant, { ...query, warehouseId, limit })
+      .then((rows) =>
+        limit
+          ? listPage("inventory", rows, limit, (row) =>
+              [row.warehouseId, row.sku, row.lot, row.location, row.state].join("~"),
+            )
+          : rows,
+      );
   }
 
-  movements(who: Identity, order?: string, warehouse?: string) {
-    return this.ledger.movements(who.merchant, order, warehouseScope(who, warehouse));
+  movements(who: Identity, query: MovementQuery = {}) {
+    const warehouseId = warehouseScope(who, query.warehouseId);
+    const limit = pageSize(query);
+    return this.ledger
+      .movements(who.merchant, { ...query, warehouseId, limit })
+      .then((rows) => (limit ? listPage("movements", rows, limit, (row) => row.id) : rows));
   }
 
   reconcile(who: Identity, warehouse: string) {
@@ -25,9 +36,15 @@ export class InventoryQueryService {
     return this.ledger.reconcile(who.merchant, warehouse);
   }
 
-  recounts(who: Identity) {
+  async recounts(who: Identity, query: RecountQuery) {
     if (!who.warehouse) throw missing("WAREHOUSE_NOT_FOUND");
-    return this.ledger.recounts(who.merchant, who.warehouse);
+    const limit = pageSize(query);
+    const rows = await this.ledger.recounts(who.merchant, who.warehouse, { ...query, limit });
+    return limit ? listPage("recounts", rows, limit, (row) => row.id) : rows;
+  }
+
+  remaining(merchant: string, id: string) {
+    return this.ledger.remaining(merchant, id);
   }
 
   operations(merchant: string, order: string) {

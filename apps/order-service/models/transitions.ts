@@ -1,6 +1,6 @@
 import { type OrderStatus, orderStatus, pickingTaskId, type Reservation, shipmentId } from "@contracts";
 import type { Shipment as Tracking } from "@contracts/network";
-import type { OrderInput } from "@order/models/order";
+import type { StoredOrder } from "@order/models/delivery";
 import { type Allocation, aggregate, type Progress, type Shipment, shipment } from "@order/models/plan";
 
 const first: OrderStatus[] = ["PENDING", "MANUAL_REVIEW"];
@@ -36,7 +36,7 @@ export type OrderState = {
   version: number;
   warehouse: string | null;
   allocation: Allocation | null;
-  request: OrderInput | null;
+  request: StoredOrder | null;
 };
 export type OrderChange = {
   status: OrderStatus;

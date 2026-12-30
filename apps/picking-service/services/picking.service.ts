@@ -1,6 +1,8 @@
 import { conflict, Failure, missing } from "@configuration/errors";
+import { listPage, pageSize, warehouseScope } from "@configuration/lists";
 import type { FulfillmentAction } from "@contracts";
 import type { Sync } from "@contracts/network";
+import type { ConflictQuery, TaskQuery } from "@contracts/warehouse-lists";
 import { Injectable } from "@nestjs/common";
 import { PickingClient } from "@picking/clients/picking.client";
 import { taskView } from "@picking/models/task";
@@ -51,8 +53,17 @@ export class PickingService {
     });
     return taskView({ ...task, snapshot });
   }
-  async list(who: Actor) {
-    return (await this.tasks.list(who.merchant, who.warehouse)).map(taskView);
+  async list(who: Actor, query: TaskQuery) {
+    const limit = pageSize(query);
+    const rows = (
+      await this.tasks.list(who.merchant, { ...query, warehouseId: warehouseScope(who, query.warehouseId), limit })
+    ).map(taskView);
+    return limit ? listPage("tasks", rows, limit, (row) => row.taskId) : rows;
+  }
+  async queue(who: Actor, query: ConflictQuery) {
+    if (!who.warehouse) throw missing("WAREHOUSE_NOT_FOUND");
+    const rows = await this.tasks.queue(who.merchant, who.warehouse, query);
+    return listPage("conflicts", rows, query.limit, (row) => row.taskId + "~" + row.payload.scanId);
   }
   async get(who: Actor, kind: TaskKind, id: string) {
     return taskView(await this.find(who, kind, id));
@@ -62,7 +73,11 @@ export class PickingService {
   }
   async route(who: Actor, id: string) {
     const row = await this.find(who, "task", id);
-    return pickingRoute(row.snapshot.lines, await this.client.layout(who, row.snapshot.warehouseId));
+    const [current, layout] = await Promise.all([
+      this.client.lookup(who, row.snapshot.orderId),
+      this.client.layout(who, row.snapshot.warehouseId),
+    ]);
+    return pickingRoute(current, layout);
   }
   async sync(who: Actor, id: string, key: string, body: Sync) {
     const task = taskView(await this.find(who, "task", id));

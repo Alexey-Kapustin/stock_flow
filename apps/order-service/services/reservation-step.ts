@@ -16,9 +16,9 @@ export async function prepareStep(api: Dependencies, job: Job): Promise<ApplySte
   }
 
   if (!progress || progress.phase === "REPLAN") {
-    const { items, allowSplit, shipBy, destination } = payload;
-    const { proposal } = await api.propose(job, { items, allowSplit, shipBy, destination });
-    if (!proposal) return (tx) => reject(tx, job, "INSUFFICIENT_STOCK");
+    const { items, allowSplit, shipBy, destination, deliveryPlan } = payload;
+    const { proposal, reason } = await api.propose(job, { items, allowSplit, shipBy, destination, deliveryPlan });
+    if (!proposal) return (tx) => reject(tx, job, reason ?? "INSUFFICIENT_STOCK");
     return async (tx) => {
       const plan: Progress = {
         planId: tx.identify("PLN"),

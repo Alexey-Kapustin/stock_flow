@@ -1,10 +1,18 @@
 import { CurrentUser, IdempotencyKey, type Identity } from "@configuration/auth";
-import { Command, CommandBody, IdPipe, type Input, parse } from "@configuration/validation";
-import { id } from "@contracts";
+import { Filters } from "@configuration/lists";
+import { Command, CommandBody, IdPipe, type Input, responseSchema } from "@configuration/validation";
+import {
+  balanceQuery,
+  balanceResponse,
+  movementQuery,
+  movementResponse,
+  recountQuery,
+  recountResponse,
+} from "@contracts/warehouse-lists";
 import { InventoryQueryService } from "@inventory/services/inventory-query.service";
 import { StockReceivingService } from "@inventory/services/receiving.service";
 import { Controller, Get, Param, Post, Query } from "@nestjs/common";
-import { ApiQuery } from "@nestjs/swagger";
+import { ApiOkResponse } from "@nestjs/swagger";
 import { z } from "zod";
 
 const count = z.strictObject({ found: z.number().int().min(0).max(1_000_000) });
@@ -16,17 +24,15 @@ export class InventoryController {
     private readonly receiving: StockReceivingService,
   ) {}
   @Get("v1/inventory")
-  @ApiQuery({ name: "warehouseId", required: false, type: String })
-  @ApiQuery({ name: "sku", required: false, type: String })
-  inventory(@CurrentUser() who: Identity, @Query("warehouseId") warehouse?: string, @Query("sku") sku?: string) {
-    return this.queries.balances(who, parse(id.optional(), warehouse), parse(id.optional(), sku));
+  @ApiOkResponse({ schema: responseSchema(balanceResponse) })
+  inventory(@CurrentUser() who: Identity, @Filters(balanceQuery) query: Input<typeof balanceQuery>) {
+    return this.queries.balances(who, query);
   }
 
   @Get("v1/movements")
-  @ApiQuery({ name: "warehouseId", required: false, type: String })
-  @ApiQuery({ name: "orderId", required: false, type: String })
-  journal(@CurrentUser() who: Identity, @Query("orderId") order?: string, @Query("warehouseId") warehouse?: string) {
-    return this.queries.movements(who, parse(id.optional(), order), parse(id.optional(), warehouse));
+  @ApiOkResponse({ schema: responseSchema(movementResponse) })
+  journal(@CurrentUser() who: Identity, @Filters(movementQuery) query: Input<typeof movementQuery>) {
+    return this.queries.movements(who, query);
   }
 
   @Get("v1/inventory/reconcile")
@@ -35,8 +41,9 @@ export class InventoryController {
   }
 
   @Get("v1/recounts")
-  recounts(@CurrentUser("supervisor") who: Identity) {
-    return this.queries.recounts(who);
+  @ApiOkResponse({ schema: responseSchema(recountResponse) })
+  recounts(@CurrentUser("supervisor") who: Identity, @Filters(recountQuery) query: Input<typeof recountQuery>) {
+    return this.queries.recounts(who, query);
   }
 
   @Post("v1/recounts/:id/complete")

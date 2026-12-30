@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { expect, test } from "bun:test";
+import { ConfigService } from "@configuration/config.service";
 import { OperationsController } from "@configuration/operations.controller";
 import { DATABASE, SERVICE_NAME } from "@configuration/tokens";
 import { CommandsController } from "@inventory/controllers/commands.controller";
@@ -12,6 +13,7 @@ test("internal command receives the validated payload, Zod defaults, actor and k
   const context = await Test.createTestingModule({
     controllers: [CommandsController],
     providers: [
+      { provide: ConfigService, useValue: new ConfigService({ INTERNAL_TOKEN: "test-token" }) },
       {
         provide: StockReceivingService,
         useValue: {
@@ -23,8 +25,6 @@ test("internal command receives the validated payload, Zod defaults, actor and k
     .useMocker(() => ({}))
     .compile();
   const app = context.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), { logger: false });
-  const previous = process.env.INTERNAL_TOKEN;
-  process.env.INTERNAL_TOKEN = "test-token";
   try {
     await app.init();
     const response = await app.inject({
@@ -48,8 +48,6 @@ test("internal command receives the validated payload, Zod defaults, actor and k
       body: { receiptId: "R", receipt: { warehouseId: "W", items: [{ damaged: 0 }] } },
     });
   } finally {
-    if (previous === undefined) delete process.env.INTERNAL_TOKEN;
-    else process.env.INTERNAL_TOKEN = previous;
     await app.close();
   }
 });

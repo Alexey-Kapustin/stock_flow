@@ -1,6 +1,7 @@
 import { internal } from "@configuration/http";
 import { reservation } from "@contracts";
-import { orderSummary, storageCell } from "@contracts/responses";
+import { navigation } from "@contracts/layout";
+import { orderSummary } from "@contracts/responses";
 import { Injectable } from "@nestjs/common";
 import type { Actor, Inventory } from "@picking/services/types";
 @Injectable()
@@ -17,6 +18,6 @@ export class PickingClient {
     return internal(orderSummary, "orders", `/internal/orders/${id}`, who.merchant, who.actor);
   }
   layout(who: Actor, id: string) {
-    return internal(storageCell.array(), "warehouse", `/internal/storage/${id}`, who.merchant, who.actor);
+    return internal(navigation, "warehouse", `/internal/layout/${id}`, who.merchant, who.actor);
   }
 }

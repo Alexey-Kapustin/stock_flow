@@ -1,21 +1,18 @@
 import { documentTransaction } from "@configuration/documents";
 import { conflict, missing } from "@configuration/errors";
 import { internal } from "@configuration/http";
-import { id } from "@contracts";
+import { listPage } from "@configuration/lists";
+import { transferDocument, type transferQuery } from "@contracts/document-lists";
 import type { Actor } from "@contracts/documents";
 import { fingerprint } from "@contracts/fingerprint";
-import { type Transfer, type TransferCommand, transfer } from "@contracts/network";
+import type { Transfer, TransferCommand } from "@contracts/network";
 import { operationResult } from "@contracts/responses";
 import { Injectable } from "@nestjs/common";
 import { jobActor, OperationJobs } from "@resilience/jobs";
+import { TransfersRepository } from "@warehouse/repositories/transfers.repository";
 import { WarehousesService } from "@warehouse/services/warehouses.service";
-import { z } from "zod";
+import type { z } from "zod";
 
-const transferDocument = transfer.safeExtend({
-  transferId: id,
-  received: z.int().nonnegative(),
-  inTransit: z.int().nonnegative(),
-});
 type Movement = { who: Actor; command: TransferCommand; key: string; document: z.infer<typeof transferDocument> };
 
 @Injectable()
@@ -25,6 +22,7 @@ export class TransfersService {
   constructor(
     jobs: OperationJobs,
     private readonly warehouses: WarehousesService,
+    private readonly store: TransfersRepository,
   ) {
     const move = async ({ who, key, command, document }: Movement) => {
       await internal(operationResult, "inventory", "/internal/transfers", who.merchant, who.actor, {
@@ -38,6 +36,16 @@ export class TransfersService {
     };
     this.sendJob = jobs.define("send", move);
     this.arrivalJob = jobs.define("arrival", move);
+  }
+  async list(who: Actor, query: z.infer<typeof transferQuery>) {
+    if (!who.warehouse) throw missing("WAREHOUSE_NOT_FOUND");
+    const rows = await this.store.list(who.merchant, who.warehouse, query);
+    return listPage("transfers", rows, query.limit, (row) => row.transferId);
+  }
+  async get(who: Actor, id: string) {
+    const { transfers } = await this.list(who, { transferId: id, limit: 1 });
+    if (!transfers[0]) throw missing("TRANSFER_NOT_FOUND");
+    return transfers[0];
   }
   async send(who: Actor, key: string, body: Transfer) {
     if (who.warehouse !== body.from || !(await this.warehouses.rates()).some((w) => w.warehouseId === body.to))

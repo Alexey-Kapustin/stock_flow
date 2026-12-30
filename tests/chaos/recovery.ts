@@ -30,7 +30,8 @@ import { TaskEntity } from "@picking/entities/task.entity";
 import { TasksRepository } from "@picking/repositories/tasks.repository";
 import { OperationJobs } from "@resilience/jobs";
 import { Pool } from "pg";
-import type { MigrationInterface, QueryRunner } from "typeorm";
+import { verifyCustomerSync } from "./customer-sync";
+import { VerifyHistory1800000000000 } from "./migrations/1800000000000-verify-history";
 import { verifyCancellation } from "./order-cancellation";
 import { verifyOrderJobs } from "./order-jobs";
 import { verifyOutboxBatch } from "./outbox-batch";
@@ -41,16 +42,6 @@ if (!connectionString) throw Error("Run only against a verification database");
 const schema = "recovery_" + randomUUID().replaceAll("-", "");
 const admin = new Pool({ connectionString });
 await admin.query("create schema " + schema);
-let failMigration = true;
-class VerifyHistory1800000000000 implements MigrationInterface {
-  async up(runner: QueryRunner) {
-    await runner.query("create table effects(id text)");
-    if (failMigration) throw new Error("migration interrupted");
-  }
-  async down(runner: QueryRunner) {
-    await runner.query("drop table effects");
-  }
-}
 
 const db = database({
   url: connectionString,
@@ -69,7 +60,7 @@ const db = database({
     ClosedInvoiceEntity,
     InvoiceLineEntity,
   ],
-  migrations: [VerifyHistory1800000000000],
+  directory: join(import.meta.dir, "migrations"),
 });
 try {
   await db.initialize();
@@ -77,7 +68,7 @@ try {
   await assert.rejects(migrate(db, directory), /migration interrupted/);
   const tables = await db.sql`select table_name from information_schema.tables where table_schema = ${schema}`;
   assert.deepEqual(tables, [], "Legacy SQL and TypeORM migrations must roll back together");
-  failMigration = false;
+  VerifyHistory1800000000000.fail = false;
   await Promise.all([migrate(db, directory), migrate(db, directory)]);
   assert.equal((await db.sql`select * from typeorm_migrations`).length, 1);
   assert.equal((await db.sql`select * from schema_migrations`).length, 3);
@@ -127,7 +118,6 @@ try {
   console.log("Lost response recovered after worker restart with exactly one movement and document");
 
   let fail = true;
-  // This isolated test only registers the database inbox. It never uses the package relay.
   const storage = new OutboxStorage({ relay: { enabled: false }, allowInMemoryStorage: true });
   const store = new InboxStore(db, "test", storage);
   assert.equal(storage.inbox, store);
@@ -220,6 +210,7 @@ try {
   assert.equal((await orders.detail("M", direct))?.status, "RESERVED");
   await verifyOrderJobs(db);
   await verifyCancellation(db);
+  await verifyCustomerSync(db);
 
   await migrate(db, join(import.meta.dir, "../../apps/picking-service/migrations"));
   const tasks = new TasksRepository(db);

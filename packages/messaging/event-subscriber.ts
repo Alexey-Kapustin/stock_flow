@@ -9,7 +9,6 @@ import { OutboxModule } from "@nestjs/outbox";
 export function EventSubscriber(handler: Type<EventHandler>, module: ModuleMetadata) {
   return Module({
     ...module,
-    // Outbound events use the ordered KafkaJS batch relay, never a second publisher.
     imports: [...(module.imports ?? []), OutboxModule.forRoot({ relay: { enabled: false } })],
     controllers: [...(module.controllers ?? []), EventsController],
     providers: [

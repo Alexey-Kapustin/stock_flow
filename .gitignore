@@ -12,4 +12,6 @@ yarn-error.log*
 .idea
 /dist/
 /.env
+/.env.*
+!/.env.example
 /runs/

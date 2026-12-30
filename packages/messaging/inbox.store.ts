@@ -3,8 +3,6 @@ import { DATABASE, SERVICE_NAME } from "@configuration/tokens";
 import { Inject, Injectable } from "@nestjs/common";
 import { type OutboxInboxStore, OutboxStorage, OutboxTransactionRequiredError } from "@nestjs/outbox";
 
-// Each service owns a separate schema and has a single Kafka consumer group.
-// Keep the original event_id key, including every delivery recorded before the upgrade.
 @Injectable()
 export class InboxStore implements OutboxInboxStore<Tx> {
   constructor(

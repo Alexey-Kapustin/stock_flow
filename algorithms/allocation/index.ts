@@ -1,4 +1,5 @@
 import type { AllocationRequest, Availability, Proposal, ShippingRate } from "@contracts";
+import { eligibleRoute } from "./delivery";
 
 type Candidate = Proposal & { distance: number; dispatch: number; load: number };
 export type Strategy = "cost" | "distance" | "dispatch" | "shipments" | "load";
@@ -18,7 +19,14 @@ export function allocate(
 ): Proposal | null {
   const byTime = order.shipBy ? Date.parse(order.shipBy) : Infinity;
   const eligible = rates
-    .filter((rate) => now + rate.dispatchMinutes * 60000 <= byTime)
+    .flatMap((rate) => {
+      if (now + rate.dispatchMinutes * 60000 > byTime) return [];
+      const route =
+        order.deliveryPlan &&
+        eligibleRoute(order.deliveryPlan, rate.warehouseId, rate.dispatchMinutes, now, order.shipBy);
+      if (order.deliveryPlan && !route) return [];
+      return [{ ...rate, route }];
+    })
     .sort((a, b) => a.warehouseId.localeCompare(b.warehouseId));
   const available = new Map(stock.map((row) => [`${row.warehouseId}/${row.sku}`, row.quantity]));
   let best: Candidate | undefined;
@@ -44,10 +52,10 @@ export function allocate(
         i + 1,
         {
           cost: plan.cost + rate.cost,
-          distance: plan.distance + rate.distanceKm,
+          distance: plan.distance + (rate.route?.distanceKm ?? rate.distanceKm),
           dispatch: Math.max(plan.dispatch, rate.dispatchMinutes),
           load: Math.max(plan.load, rate.load ?? 0),
-          parts: [...plan.parts, { warehouseId: rate.warehouseId, items: used }],
+          parts: [...plan.parts, { warehouseId: rate.warehouseId, items: used, ...rate.route }],
         },
         rest,
       );

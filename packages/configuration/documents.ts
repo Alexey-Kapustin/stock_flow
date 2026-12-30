@@ -13,6 +13,19 @@ export class DocumentsRepository implements Documents {
   transaction<T>(work: (tx: DocumentTransaction) => Promise<T>) {
     return this.db.transaction((tx) => work(documentTransaction(tx)));
   }
+
+  async list<T extends JsonValue>(
+    merchant: string,
+    schema: z.ZodType<T>,
+    filters: Record<string, string | undefined>,
+    limit: number,
+    cursor?: string,
+  ) {
+    const rows = await this.db.sql<{ body: unknown }[]>`select body from documents
+      where merchant=${merchant} and id>${cursor ?? ""} and body @> ${JSON.stringify(filters)}::jsonb
+      order by id limit ${limit + 1}`;
+    return rows.map(({ body }) => schema.parse(body));
+  }
   async read<T extends JsonValue>(merchant: string, id: string, schema: z.ZodType<T>): Promise<T | undefined> {
     const row = await this.db.getRepository(DocumentEntity).findOneBy({ merchant, id });
     return row ? schema.parse(row.body) : undefined;

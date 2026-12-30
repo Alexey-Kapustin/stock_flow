@@ -16,10 +16,13 @@ x-service: &service
     timeout: 3s
     retries: 20
 x-env: &env
+  LOG_LEVEL: ${LOG_LEVEL:-info}
   KAFKA_BROKERS: kafka:29092
   WAREHOUSE_URL: http://warehouse-service:3000
   INVENTORY_URL: http://inventory-service:3000
   ORDERS_URL: http://order-service:3000
+  CUSTOMERS_URL: http://customer-service:3000
+  LOGISTICS_URL: http://logistics-service:3000
   FULFILLMENT_URL: http://picking-service:3000
   AUTH_URL: http://auth-service:3000
   CATALOG_URL: http://catalog-service:3000
@@ -144,6 +147,20 @@ services:
       SERVICE: order-service
       DATABASE_URL: postgres://orders:orders-local@postgres/stockflow
 
+  customer-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: customer-service
+      DATABASE_URL: postgres://customers:customers-local@postgres/stockflow
+
+  logistics-service:
+    <<: *service
+    environment:
+      <<: *env
+      SERVICE: logistics-service
+      DATABASE_URL: postgres://logistics:logistics-local@postgres/stockflow
+
   picking-service:
     <<: *service
     environment:
@@ -219,6 +236,7 @@ services:
     environment:
       <<: *env
       SERVICE: api-gateway
+      REQUESTS_PER_SECOND: ${REQUESTS_PER_SECOND:-2000}
       GATEWAY_ORIGIN: http://127.0.0.1:${GATEWAY_PORT:-3000}
 
     ports:

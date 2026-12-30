@@ -1,7 +1,6 @@
 import { apiClient, demoWarehouses, roleNames, warehouseId, webClient } from "@contracts/access";
 import { demoAccount } from "@testing/accounts";
 
-// Local realm only. Keycloak resolves the public origin when it imports the file.
 const origin = `\${GATEWAY_ORIGIN}`;
 const tenants = ["M-01", "M-02"] as const;
 const accounts = tenants.flatMap((merchant) =>

@@ -1,3 +1,4 @@
+import { ConfigService } from "@configuration/config.service";
 import { conflict } from "@configuration/errors";
 import type { FulfillmentAction, Reservation, ReserveCommand } from "@contracts";
 import type { ReserveResult } from "@contracts/responses";
@@ -13,11 +14,10 @@ import { Injectable } from "@nestjs/common";
 
 @Injectable()
 export class ReservationsService {
-  private readonly ttl = Number(process.env.RESERVATION_TTL_SECONDS ?? 900);
-  constructor(private readonly store: InventoryRepository) {
-    if (!Number.isSafeInteger(this.ttl) || this.ttl < 1)
-      throw Error("RESERVATION_TTL_SECONDS must be a positive integer");
-  }
+  constructor(
+    private readonly store: InventoryRepository,
+    private readonly config: ConfigService,
+  ) {}
   lookup(merchant: string, order: string): Promise<Reservation> {
     return this.store.transaction(async (tx) => {
       const row = await findReservation(tx, merchant, order);
@@ -34,7 +34,12 @@ export class ReservationsService {
       if (await tx.reservation(merchant, body.orderId)) throw conflict("ORDER_ALREADY_RESERVED");
       const items = await allocate(tx, scope, body.items);
       if (!items) return { status: "REJECTED" as const, reason: "INSUFFICIENT_STOCK" };
-      const row = await tx.createReservation(scope, body.orderId, this.ttl, body.allocation);
+      const row = await tx.createReservation(
+        scope,
+        body.orderId,
+        this.config.get("RESERVATION_TTL_SECONDS"),
+        body.allocation,
+      );
       for (const item of body.items) await tx.addDemand(row.reservationId, item);
       await allocateLines(
         tx,

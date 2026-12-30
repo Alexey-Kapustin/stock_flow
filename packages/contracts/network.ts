@@ -1,4 +1,5 @@
 import { id, item, quantity, scan } from "@contracts/index";
+import { dimensions } from "@contracts/layout";
 import { z } from "zod";
 
 export const transfer = z
@@ -61,7 +62,11 @@ export const storageLimit = z.object({
   location: id,
   maxWeight: z.number().positive(),
   maxVolume: z.number().positive(),
-  skus: z.record(id, z.object({ weight: z.number().positive(), volume: z.number().positive() })),
+  dimensions: dimensions.optional(),
+  skus: z.record(
+    id,
+    z.object({ weight: z.number().positive(), volume: z.number().positive(), dimensions: dimensions.optional() }),
+  ),
 });
 
 export type StorageLimit = z.infer<typeof storageLimit>;

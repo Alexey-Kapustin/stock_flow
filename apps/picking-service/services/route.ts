@@ -1,27 +1,26 @@
-import { type Graph, route } from "@algorithms/pathfinding";
+import { warehouseRoute } from "@algorithms/pathfinding/warehouse";
 import { conflict } from "@configuration/errors";
-import type { ReservationLine } from "@contracts";
+import { type Reservation, station } from "@contracts";
+import type { Navigation, TaskRoute } from "@contracts/layout";
 
-export type Cell = { location: string; x: number; y: number };
-export function pickingRoute(lines: ReservationLine[], cells: Cell[]) {
-  const nodes = [...cells, { location: "START", x: 0, y: 0 }, { location: "DOCK-2", x: 2, y: 0 }];
-  const graph: Graph = new Map(
-    nodes.map((a) => [
-      a.location,
-      nodes
-        .filter((b) => b !== a)
-        .map((b) => ({
-          to: b.location,
-          distance: Math.abs(a.x - b.x) + Math.abs(a.y - b.y),
-        })),
-    ]),
-  );
-  const result = route(
-    graph,
-    "START",
-    lines.filter((l) => l.picked + l.disputed < l.quantity).map((l) => l.location),
-    "DOCK-2",
-  );
+export function pickingRoute(reservation: Reservation, layout: Navigation): TaskRoute {
+  if (reservation.warehouseId !== layout.warehouseId) throw conflict("WAREHOUSE_MISMATCH");
+  if (!["ACTIVE", "PICKING", "PICKED"].includes(reservation.state)) throw conflict("INVALID_RESERVATION_STATE");
+  const pending = new Map<string, TaskRoute["picks"]>();
+  for (const { location, lineId, sku, lot, quantity, picked, disputed } of reservation.lines) {
+    const remaining = quantity - picked - disputed;
+    if (remaining <= 0) continue;
+    const group = pending.get(location) ?? [];
+    group.push({ location, lineId, sku, lot, quantity: remaining });
+    pending.set(location, group);
+  }
+  const result = warehouseRoute(layout, [...pending.keys()], reservation.lastLocation);
   if (!result) throw conflict("NO_PICKING_ROUTE");
-  return result;
+  const { locations, ...route } = result;
+  return {
+    ...route,
+    station: station.parse(route.station),
+    reservationVersion: reservation.version,
+    picks: locations.flatMap((location) => pending.get(location)!),
+  };
 }

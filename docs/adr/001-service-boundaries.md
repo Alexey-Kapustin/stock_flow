@@ -5,6 +5,8 @@
 | API Gateway | `services/router.ts` выбирает адресата. `controllers/proxy.controller.ts` применяет ThrottlerGuard, а `services/proxy.service.ts` проверяет профиль и пересылает запрос |
 | Auth | `GET /v1/auth/config` публикует параметры входа. `GET /v1/me` и `GET /v1/auth/me` возвращают проверенный профиль без токена |
 | Catalog | `repositories/products.repository.ts` читает характеристики товаров в пределах продавца |
+| Customer | `services/customers.service.ts` ведёт профили и адресные книги покупателей в пределах продавца |
+| Logistics | `models/delivery.ts` проверяет город, ПВЗ, постамат, параметры товаров и сроки по направлениям |
 | Warehouse | `services/warehouses.service.ts` и `services/transfers.service.ts` управляют справочником и документами перемещений |
 | Receiving | `services/receiving.service.ts` сверяет поставку, проверяет места размещения и принимает возвраты |
 | Inventory | `services/reservations.service.ts`, `plans.service.ts`, `receiving.service.ts` и `logistics.service.ts` меняют остатки. `services/inventory-query.service.ts` ограничивает выборку доступным складом |
@@ -31,7 +33,9 @@
 
 При запуске сервис берёт транзакционную блокировку для своей схемы. Сначала применяются общие и локальные SQL-файлы, отсутствующие в `schema_migrations`. Затем `MigrationExecutor` на том же `QueryRunner` выполняет новые миграции TypeORM с историей в `typeorm_migrations`. Обе стадии откатываются при сбое. Автосинхронизация схемы отключена.
 
-Для новой миграции создайте класс `MigrationInterface` с суффиксом времени в миллисекундах в `apps/<service>/migrations/` и добавьте его в `database.migrations` в `main.ts`. Прошлые SQL-файлы остаются неизменными. [Пример Billing](../../apps/billing-service/main.ts) регистрирует журнал Workflows в отдельной схеме `billing_workflows` под той же ролью `billing`. Миграция сохраняет историю процессов, обратное удаление таблиц не предусмотрено.
+Для новой миграции добавьте в `apps/<service>/migrations/` файл вида [1800200000100-invoice-list.ts](../../apps/billing-service/migrations/1800200000100-invoice-list.ts). Экспортируйте класс `MigrationInterface` с тем же временем в миллисекундах в конце имени, например `InvoiceList1800200000100`. TypeORM сам загружает файлы `*.{ts,js}` из каталога сервиса, указанного в `database.directory`, и упорядочивает миграции по времени в имени класса. Менять `main.ts` не требуется. Вспомогательные классы и функции храните вне каталога миграций.
+
+Прошлые SQL-файлы остаются неизменными. [Миграция Billing](../../apps/billing-service/migrations/1800000000000-workflows.ts) регистрирует журнал Workflows в отдельной схеме `billing_workflows` под той же ролью `billing`. Миграция сохраняет историю процессов, обратное удаление таблиц не предусмотрено.
 
 ## Подписки Kafka
 
@@ -49,7 +53,7 @@ Inventory блокирует остатки по продавцу и склад�
 
 ## Распределение заказа
 
-1. Order атомарно сохраняет заказ и задание `reserve_jobs`. Рабочие процессы выбирают задания с `SKIP LOCKED`.
+1. Для заказа с `customer` и `delivery` Order до транзакции получает варианты от Logistics. В одной транзакции сохраняются заказ, снимки получателя и доставки, задание `reserve_jobs` и событие outbox. Рабочие процессы выбирают задания с `SKIP LOCKED`. [Синхронизация профилей](../delivery.md) идёт отдельно по внутреннему HTTP без контактов в Kafka.
 2. Allocation перебирает допустимые комбинации складов и возвращает состав отправлений. Order записывает план в `allocation_attempts` до резервирования. Для каждой части создаётся отдельный идентификатор.
 3. Одна итерация обработчика выполняет один шаг. При потере ответа тот же идентификатор команды возвращает результат из Inventory. При дефиците старые резервы освобождаются до получения нового снимка. Три неудачные попытки приводят к `MANUAL_REVIEW`.
 4. События `inventory.hold.*` скрыты от Picking. После подтверждения всех частей Order сохраняет план и `order.plan.ready.v1` одной транзакцией. Picking создаёт задания в одной транзакции. При назначении проверяются актуальность плана в Order и состояние резерва в Inventory.

@@ -43,8 +43,8 @@ export async function pick(
       );
       await tx.increasePicked(line.lineId, action.quantity);
       return items.every((item) => remaining(item) === (item === line ? action.quantity : 0))
-        ? { state: "PICKED", event: "picked" }
-        : { state: "PICKING", event: "scanned" };
+        ? { state: "PICKED", event: "picked", lastLocation: line.location }
+        : { state: "PICKING", event: "scanned", lastLocation: line.location };
     }
     case "shortage": {
       requireState(row, "PICKING");
@@ -54,9 +54,9 @@ export async function pick(
       await tx.move(ctx, "SHORTAGE", dispute, point(line.location, "RESERVED"), point(line.location, "DISPUTED"));
       await tx.addDispute(dispute, line.lineId);
       const replacement = await allocate(tx, ctx, [{ sku: line.sku, quantity: action.quantity }]);
-      if (!replacement) return { state: "EXCEPTION", event: "shortage" };
+      if (!replacement) return { state: "EXCEPTION", event: "shortage", lastLocation: line.location };
       await allocateLines(tx, ctx, row.reservationId, replacement);
-      return { state: "PICKING", event: "replacement" };
+      return { state: "PICKING", event: "replacement", lastLocation: line.location };
     }
     case "replace": {
       requireState(row, "EXCEPTION");

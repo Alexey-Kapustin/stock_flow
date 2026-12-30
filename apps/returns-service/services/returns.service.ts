@@ -1,22 +1,16 @@
-import { documentTransaction } from "@configuration/documents";
+import { DocumentsRepository, documentTransaction } from "@configuration/documents";
 import { conflict, missing } from "@configuration/errors";
-import { id } from "@contracts";
+import { listPage, warehouseScope } from "@configuration/lists";
+import { returnDocument, type returnQuery } from "@contracts/document-lists";
 import type { Actor } from "@contracts/documents";
 import { fingerprint } from "@contracts/fingerprint";
-import { type Decision, type ReturnedStock, type ReturnRequest, returnRequest, shipment } from "@contracts/network";
+import type { Decision, ReturnedStock, ReturnRequest } from "@contracts/network";
 import { Injectable } from "@nestjs/common";
 import { jobActor, OperationJobs } from "@resilience/jobs";
 import { ReturnsClient } from "@returns/clients/returns.client";
 import { returnedLines } from "@returns/models/return";
 import { z } from "zod";
 
-const returnDocument = returnRequest.extend({
-  returnId: id,
-  warehouseId: id,
-  orderId: id,
-  items: shipment.shape.lines,
-  status: z.enum(["PENDING", "QUARANTINE", "RESTOCK", "WRITE_OFF"]),
-});
 type Document = z.infer<typeof returnDocument>;
 @Injectable()
 export class ReturnsService {
@@ -25,6 +19,7 @@ export class ReturnsService {
   constructor(
     jobs: OperationJobs,
     private readonly api: ReturnsClient,
+    private readonly store: DocumentsRepository,
   ) {
     const move = async ({ who, doc, action }: { who: Actor; doc: Document; action: ReturnedStock["action"] }) => {
       const { returnId, orderId, warehouseId } = doc;
@@ -37,6 +32,17 @@ export class ReturnsService {
     };
     this.quarantine = jobs.define("quarantine", move, true);
     this.inspection = jobs.define("inspect", move);
+  }
+  async list(who: Actor, { cursor, limit, ...filters }: z.infer<typeof returnQuery>) {
+    const warehouseId = warehouseScope(who, filters.warehouseId);
+    const rows = await this.store.list(who.merchant, returnDocument, { ...filters, warehouseId }, limit, cursor);
+    return listPage("returns", rows, limit, (row) => row.returnId);
+  }
+  async get(who: Actor, id: string) {
+    if (!id.startsWith("RET-")) throw missing("RETURN_NOT_FOUND");
+    const doc = await this.store.read(who.merchant, id, returnDocument);
+    if (!doc || (who.warehouse && who.warehouse !== doc.warehouseId)) throw missing("RETURN_NOT_FOUND");
+    return doc;
   }
   async create(who: Actor, key: string, body: ReturnRequest) {
     const { merchant } = who;

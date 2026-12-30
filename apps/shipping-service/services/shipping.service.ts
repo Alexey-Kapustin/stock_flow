@@ -1,7 +1,10 @@
 import { DocumentsRepository } from "@configuration/documents";
 import { conflict, missing } from "@configuration/errors";
+import { listPage, warehouseScope } from "@configuration/lists";
 import { ShipmentClient } from "@configuration/shipment";
+import type { Input } from "@configuration/validation";
 import type { Reservation } from "@contracts";
+import type { shipmentQuery } from "@contracts/document-lists";
 import type { Actor, DocumentTransaction } from "@contracts/documents";
 import { shipment as shipmentSchema, type Tracking } from "@contracts/network";
 import type { ShipmentResult } from "@contracts/responses";
@@ -22,6 +25,11 @@ export class ShippingService {
     private readonly store: DocumentsRepository,
     private readonly api: ShipmentClient,
   ) {}
+  async list(who: Actor, { cursor, limit, ...filters }: Input<typeof shipmentQuery>) {
+    const warehouseId = warehouseScope(who, filters.warehouseId);
+    const rows = await this.store.list(who.merchant, shipmentSchema, { ...filters, warehouseId }, limit, cursor);
+    return listPage("shipments", rows, limit, (row) => row.shipmentId);
+  }
   async get(who: Actor, id: string): Promise<ShipmentResult> {
     const row = await this.store.read(who.merchant, id, shipmentSchema);
     if (!row)

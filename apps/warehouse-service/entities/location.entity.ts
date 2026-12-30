@@ -11,4 +11,12 @@ export class LocationEntity {
   @Column("integer") x!: number;
   @Column("integer") y!: number;
   @Column("boolean") blocked!: boolean;
+  @Column("text", { name: "access_node", nullable: true }) accessNode!: string | null;
+  @Column("integer", { nullable: true }) aisle!: number | null;
+  @Column("integer", { nullable: true }) rack!: number | null;
+  @Column("integer", { nullable: true }) tier!: number | null;
+  @Column("integer", { nullable: true }) bay!: number | null;
+  @Column("integer", { name: "width_mm", nullable: true }) width!: number | null;
+  @Column("integer", { name: "depth_mm", nullable: true }) depth!: number | null;
+  @Column("integer", { name: "height_mm", nullable: true }) height!: number | null;
 }

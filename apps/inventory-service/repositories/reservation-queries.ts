@@ -6,15 +6,20 @@ import { StockDisputeEntity } from "@inventory/entities/stock-dispute.entity";
 import type { ReservationQueries, ReservationRecord } from "@inventory/services/types";
 import { In } from "typeorm";
 
-type PgReservation = Omit<ReservationRecord, "expiresAt" | "planId" | "parentId"> & {
+type PgReservation = Omit<ReservationRecord, "expiresAt" | "planId" | "parentId" | "lastLocation" | "station"> & {
+  lastLocation: string | null;
+  station: ReservationRecord["station"] | null;
   expiresAt: Date;
   planId: string | null;
   parentId: string | null;
 };
 const selection = () => `reservation_id as "reservationId", order_id as "orderId", warehouse as "warehouseId",
+  last_location as "lastLocation", station,
   expires_at as "expiresAt", (not pinned and expires_at <= clock_timestamp()) as expired, confirmed, parent_id as "parentId", plan_id as "planId", state, version, worker, tote, carrier, offline`;
 const record = (row: PgReservation): ReservationRecord => ({
   ...row,
+  lastLocation: row.lastLocation ?? undefined,
+  station: row.station ?? undefined,
   parentId: row.parentId ?? undefined,
   planId: row.planId ?? undefined,
   expiresAt: row.expiresAt.toISOString(),
@@ -104,6 +109,8 @@ export function reservationQueries(tx: Tx): ReservationQueries {
       const [[row]] = await tx.sql<PgMutation<PgReservation>>`
         update reservations set state = ${next.state}, version = version + 1,
         offline = coalesce(${next.offline ?? null}, offline),
+        last_location = coalesce(${next.lastLocation ?? null}, last_location),
+        station = coalesce(${next.station ?? null}, station),
         worker = coalesce(${next.worker ?? null}, worker), tote = coalesce(${next.tote ?? null}, tote),
         carrier = coalesce(${next.carrier ?? null}, carrier)
         where reservation_id = ${reservationId}

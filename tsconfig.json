@@ -29,6 +29,8 @@
       "@api-gateway/*": ["./apps/api-gateway/*"],
       "@billing/*": ["./apps/billing-service/*"],
       "@catalog/*": ["./apps/catalog-service/*"],
+      "@customer/*": ["./apps/customer-service/*"],
+      "@logistics/*": ["./apps/logistics-service/*"],
       "@auth/*": ["./apps/auth-service/*"],
       "@inventory/*": ["./apps/inventory-service/*"],
       "@order/*": ["./apps/order-service/*"],

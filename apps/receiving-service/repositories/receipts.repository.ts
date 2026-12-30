@@ -1,5 +1,7 @@
 import { type Db, identifier, lock, once, type Tx } from "@configuration/database";
 import { DATABASE } from "@configuration/tokens";
+import type { Input } from "@configuration/validation";
+import type { receiptQuery } from "@contracts/document-lists";
 import { fingerprint } from "@contracts/fingerprint";
 import type { TransferCommand } from "@contracts/network";
 import { Inject, Injectable } from "@nestjs/common";
@@ -58,6 +60,22 @@ export function receiving(tx: Tx): ReceivingTransaction {
 export class ReceiptsRepository {
   constructor(@Inject(DATABASE) private readonly db: Db) {}
 
+  async list(
+    merchant: string,
+    warehouse: string,
+    { limit, cursor, sku, lot, receiptId, supplierDocument, status }: Input<typeof receiptQuery>,
+  ) {
+    return this.db.sql<Pick<ReceiptEntity, "id" | "payload" | "status">[]>`
+      select id,payload,status from receipts where merchant=${merchant} and warehouse=${warehouse}
+        and id>${cursor ?? ""} and (${receiptId ?? null}::text is null or id=${receiptId ?? null})
+        and (${status ?? null}::text is null or status=${status ?? null})
+        and (${supplierDocument ?? null}::text is null or document=${supplierDocument ?? null})
+        and payload->'items' @> ${JSON.stringify([{ sku, lot }])}::jsonb
+      order by id limit ${limit + 1}`;
+  }
+  detail(merchant: string, warehouse: string, id: string) {
+    return this.db.getRepository(ReceiptEntity).findOneBy({ merchant, warehouse, id });
+  }
   async warehouse(merchant: string, id: string) {
     return (
       await this.db.getRepository(ReceiptEntity).findOne({ select: { warehouse: true }, where: { merchant, id } })

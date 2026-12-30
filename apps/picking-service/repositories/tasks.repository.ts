@@ -2,6 +2,7 @@ import { type Db, lock, once, type Tx } from "@configuration/database";
 import { DATABASE } from "@configuration/tokens";
 import type { Reservation } from "@contracts";
 import type { Sync } from "@contracts/network";
+import type { ConflictQuery, TaskQuery } from "@contracts/warehouse-lists";
 import { publish } from "@messaging";
 import { snapshotEvent } from "@messaging/reservation";
 import { Inject, Injectable } from "@nestjs/common";
@@ -27,12 +28,45 @@ export class TasksRepository implements Tasks {
     const where = kind === "task" ? { merchant, taskId: value } : { merchant, shipmentId: value };
     return (await this.db.getRepository(TaskEntity).findOne({ select, where })) ?? undefined;
   }
-  list(merchant: string, warehouse?: string): Promise<Task[]> {
-    return this.db.getRepository(TaskEntity).find({
-      select,
-      where: { merchant, ...(warehouse && { warehouse }) },
-      order: { taskId: "ASC" },
-    });
+  list(
+    merchant: string,
+    {
+      warehouseId,
+      taskId,
+      shipmentId,
+      orderId,
+      state,
+      kind,
+      worker,
+      tote,
+      sku,
+      location,
+      cursor,
+      limit,
+    }: TaskQuery = {},
+  ) {
+    return this.db.sql<Task[]>`
+      select task_id as "taskId",shipment_id as "shipmentId",snapshot from fulfillment
+      where merchant=${merchant} and task_id>${cursor ?? ""}
+        and (${warehouseId ?? null}::text is null or warehouse=${warehouseId ?? null})
+        and (${taskId ?? null}::text is null or task_id=${taskId ?? null})
+        and (${shipmentId ?? null}::text is null or shipment_id=${shipmentId ?? null})
+        and (${orderId ?? null}::text is null or coalesce(snapshot->>'parentId',order_id)=${orderId ?? null})
+        and (${state ?? null}::text[] is null or state=any(${state ?? null}::text[]))
+        and (${kind ?? null}::text is null or (state='CANCELLING')=(${kind ?? null}::text='RETURN'))
+        and snapshot @> ${JSON.stringify({ worker, tote, ...((sku || location) && { lines: [{ sku, location }] }) })}::jsonb
+      order by task_id limit ${limit ? limit + 1 : null}`;
+  }
+  queue(merchant: string, warehouse: string, { limit, cursor, taskId, reason, scanId, location }: ConflictQuery) {
+    const [task, scan] = cursor?.split("~") ?? ["", ""];
+    return this.db.sql<(ScanConflict & { taskId: string })[]>`
+      select task_id as "taskId",reason,payload from conflicts
+      where merchant=${merchant} and warehouse=${warehouse} and (task_id,scan_id)>(${task},${scan})
+        and (${taskId ?? null}::text is null or task_id=${taskId ?? null})
+        and (${reason ?? null}::text is null or reason=${reason ?? null})
+        and (${scanId ?? null}::text is null or scan_id=${scanId ?? null})
+        and (${location ?? null}::text is null or payload->>'location'=${location ?? null})
+      order by task_id,scan_id limit ${limit + 1}`;
   }
   async conflict(who: Actor, id: string, scan: Sync["scans"][number], reason: string) {
     await this.db

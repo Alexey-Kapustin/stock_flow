@@ -3,6 +3,8 @@ import type { InvoiceLine } from "@billing/models/tariff";
 import { charge, reconcile } from "@billing/models/tariff";
 import { InvoicesRepository } from "@billing/repositories/invoices.repository";
 import { conflict, missing } from "@configuration/errors";
+import type { Input } from "@configuration/validation";
+import type { invoiceQuery } from "@contracts/document-lists";
 import { Injectable } from "@nestjs/common";
 
 export type Invoice = {
@@ -36,6 +38,9 @@ export class InvoicesService {
       .filter((line) => !!line);
     await this.store.repair(merchant, id, missingLines);
     return reconcile(await this.store.lines(merchant, id), operations);
+  }
+  list(merchant: string, query: Input<typeof invoiceQuery>) {
+    return this.store.list(merchant, query);
   }
   async get(merchant: string, id: string): Promise<Invoice> {
     const snapshot = await this.store.closed(merchant, id);

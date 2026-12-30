@@ -2,6 +2,7 @@ import type { Demand as Item, NewEvent, Reservation, ReservationLine, Reservatio
 import type { Actor } from "@contracts/documents";
 import type { ReservationChange } from "@contracts/events";
 import type { Once } from "@contracts/json";
+import type { MovementKind } from "@contracts/warehouse-lists";
 
 export type { Actor, Item };
 export type Scope = { merchant: string; warehouse: string };
@@ -17,6 +18,8 @@ export type Transition = {
   tote?: string;
   carrier?: string;
   offline?: boolean;
+  lastLocation?: string;
+  station?: Reservation["station"];
 };
 export type ReservationRecord = Omit<Reservation, "lines"> & { expired: boolean; confirmed: boolean };
 export type Expiration = Scope & { orderId: string };
@@ -69,25 +72,7 @@ export interface InventoryStore {
 export type Recount = Omit<Dispute, "merchant"> & { id: string };
 export type Balance = LotItem & { warehouseId: string; location: string; state: StockState };
 export type Difference = Pick<Balance, "sku" | "lot" | "location" | "state"> & { expected: string; actual: string };
-export type MovementKind =
-  | "RECEIVE"
-  | "HOLD"
-  | "PUTAWAY"
-  | "RESERVE"
-  | "RELEASE"
-  | "PICK"
-  | "SHORTAGE"
-  | "PACK"
-  | "SHIP"
-  | "OFFLINE_HOLD"
-  | "RETURN"
-  | "RECOUNT"
-  | "WRITE_OFF"
-  | "TRANSFER_SEND"
-  | "TRANSFER_OUT"
-  | "TRANSFER_IN"
-  | "RETURN_IN"
-  | "RESTOCK";
+export type { MovementKind } from "@contracts/warehouse-lists";
 export type Movement = LotItem & {
   id: string;
   operationId: string;

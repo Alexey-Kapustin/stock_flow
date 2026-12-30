@@ -1,6 +1,13 @@
-import { type Demand, pickingTaskId, type Reservation, type ReservationState, shipmentId } from "@contracts";
+import {
+  type Demand,
+  type Proposal,
+  pickingTaskId,
+  type Reservation,
+  type ReservationState,
+  shipmentId,
+} from "@contracts";
 
-export type Part = { partId: string; warehouseId: string; items: Demand[] };
+export type Part = Proposal["parts"][number] & { partId: string };
 export type Plan = { planId: string; attempt: number; cost: number; parts: Part[] };
 export type Progress = Plan & { reserved: number; phase: "RESERVING" | "ROLLBACK" | "REPLAN" };
 export type Shipment = Part & {

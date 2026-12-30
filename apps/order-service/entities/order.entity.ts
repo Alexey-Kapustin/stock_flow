@@ -1,5 +1,5 @@
 import type { OrderStatus } from "@contracts";
-import type { OrderInput } from "@order/models/order";
+import type { StoredOrder } from "@order/models/delivery";
 import type { Allocation } from "@order/models/plan";
 import { Column, Entity, PrimaryColumn } from "typeorm";
 
@@ -18,6 +18,6 @@ export class OrderEntity {
   @Column("text", { name: "shipment_id", nullable: true }) shipmentId!: string | null;
   @Column("text", { nullable: true }) carrier!: string | null;
   @Column("jsonb", { nullable: true }) allocation!: Allocation | null;
-  @Column("jsonb", { nullable: true }) request!: OrderInput | null;
+  @Column("jsonb", { nullable: true }) request!: StoredOrder | null;
   @Column("timestamptz", { name: "check_after" }) checkAfter!: Date;
 }

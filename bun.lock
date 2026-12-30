@@ -64,8 +64,16 @@
       "name": "@stockflow/catalog-service",
       "version": "0.1.0",
     },
+    "apps/customer-service": {
+      "name": "@stockflow/customer-service",
+      "version": "0.1.0",
+    },
     "apps/inventory-service": {
       "name": "@stockflow/inventory-service",
+      "version": "0.1.0",
+    },
+    "apps/logistics-service": {
+      "name": "@stockflow/logistics-service",
       "version": "0.1.0",
     },
     "apps/order-service": {
@@ -322,7 +330,11 @@
 
     "@stockflow/contracts": ["@stockflow/contracts@workspace:packages/contracts"],
 
+    "@stockflow/customer-service": ["@stockflow/customer-service@workspace:apps/customer-service"],
+
     "@stockflow/inventory-service": ["@stockflow/inventory-service@workspace:apps/inventory-service"],
+
+    "@stockflow/logistics-service": ["@stockflow/logistics-service@workspace:apps/logistics-service"],
 
     "@stockflow/messaging": ["@stockflow/messaging@workspace:packages/messaging"],
 

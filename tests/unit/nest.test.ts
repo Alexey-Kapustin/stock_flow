@@ -26,7 +26,7 @@ function testDatabase() {
 test("Nest resolves every application and its event handlers with the production runtime module", async () => {
   const root = resolve(import.meta.dir, "../..");
   const paths = Array.from(new Bun.Glob("apps/*/app.module.ts").scanSync({ cwd: root, absolute: true }));
-  expect(paths).toHaveLength(14);
+  expect(paths).toHaveLength(16);
   const subscribers = [];
   for (const path of paths) {
     const { AppModule } = await import(path);
@@ -62,9 +62,9 @@ test("Inventory restricts employee queries to their own warehouse", async () => 
     const queries = context.get(InventoryQueryService);
     const who = { merchant: "M-01", actor: "alice", roles: ["picker" as const], warehouse: "WH-MSK-01" };
     await queries.balances(who);
-    expect(balances).toHaveBeenCalledWith(who.merchant, who.warehouse, undefined);
-    expect(() => queries.balances(who, "WH-KLG-01")).toThrow("WAREHOUSE_NOT_FOUND");
-    expect(() => queries.movements(who, undefined, "WH-KLG-01")).toThrow("WAREHOUSE_NOT_FOUND");
+    expect(balances).toHaveBeenCalledWith(who.merchant, { warehouseId: who.warehouse, limit: undefined });
+    expect(() => queries.balances(who, { warehouseId: "WH-KLG-01" })).toThrow("WAREHOUSE_NOT_FOUND");
+    expect(() => queries.movements(who, { warehouseId: "WH-KLG-01" })).toThrow("WAREHOUSE_NOT_FOUND");
     expect(() => queries.reconcile(who, "WH-KLG-01")).toThrow("WAREHOUSE_NOT_FOUND");
   } finally {
     await context.close();

@@ -1,5 +1,5 @@
-import { httpFetch, type Service, serviceUrl } from "@configuration/http";
-import { issuer } from "@configuration/keycloak";
+import { ConfigService, type Service } from "@configuration/config.service";
+import { httpFetch } from "@configuration/http";
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 
@@ -7,6 +7,8 @@ const document = z.looseObject({ paths: z.record(z.string(), z.json()) });
 const services: Service[] = [
   "auth",
   "catalog",
+  "customers",
+  "logistics",
   "warehouse",
   "receiving",
   "inventory",
@@ -21,11 +23,15 @@ const services: Service[] = [
 
 @Injectable()
 export class DocsService {
+  constructor(private readonly config: ConfigService) {}
+
   async spec() {
-    const oidc = `${issuer()}/protocol/openid-connect`;
+    const oidc = `${this.config.getOrThrow("KEYCLOAK_ISSUER")}/protocol/openid-connect`;
     const documents = await Promise.all(
       services.map(async (service) => {
-        const response = await httpFetch(serviceUrl(service) + "/docs-json", { signal: AbortSignal.timeout(5000) });
+        const response = await httpFetch(this.config.serviceUrl(service) + "/docs-json", {
+          signal: AbortSignal.timeout(5000),
+        });
         return document.parse(await response.json());
       }),
     );

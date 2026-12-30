@@ -58,7 +58,6 @@ export class DependencyGuard {
         try {
           return { value: await work() };
         } catch (error) {
-          // A business rejection is still a successful connection to the dependency.
           if (permanent(error) || (error instanceof Failure && error.code === "OPERATION_PENDING")) return { error };
           throw error;
         }

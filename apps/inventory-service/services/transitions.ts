@@ -38,15 +38,15 @@ export async function transition(
     case "pack":
       requireState(row, "PICKED");
       await movePicked("PACK", point(row.tote!, "PICKED"), () => point(action.station, "PACKED"));
-      return { state: "PACKED", event: "packed" };
+      return { state: "PACKED", event: "packed", station: action.station };
     case "dispatch":
       requireState(row, "PACKED");
-      await movePicked("SHIP", point(shippingLocation, "PACKED"), () => point(action.carrier));
+      await movePicked("SHIP", point(row.station ?? shippingLocation, "PACKED"), () => point(action.carrier));
       return { state: "SHIPPED", event: "shipped", carrier: action.carrier };
     case "return": {
       requireState(row, "CANCELLING");
       const packed = await tx.wasPacked(ctx.merchant, row.orderId);
-      const from = packed ? point(shippingLocation, "PACKED") : point(row.tote!, "PICKED");
+      const from = packed ? point(row.station ?? shippingLocation, "PACKED") : point(row.tote!, "PICKED");
       await movePicked("RETURN", from, (line) => point(line.location, "AVAILABLE"));
       return { state: "CANCELLED", event: "cancelled" };
     }

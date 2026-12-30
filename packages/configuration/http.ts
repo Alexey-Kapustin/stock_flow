@@ -1,37 +1,29 @@
+import { config, type Service } from "@configuration/config.service";
 import { Failure } from "@configuration/errors";
 import type { JsonObject } from "@contracts/json";
 import { traceHeaders } from "@observability";
 import { guarded, retryAfter } from "@resilience/policy";
-import { Agent, type RequestInit, fetch as undiciFetch } from "undici/index.js";
+import { Agent, fetch as undiciFetch } from "undici/index.js";
 import { z } from "zod";
 
-const ports = {
-  gateway: 3000,
-  inventory: 3002,
-  warehouse: 3001,
-  orders: 3003,
-  fulfillment: 3004,
-  auth: 3010,
-  catalog: 3011,
-  receiving: 3012,
-  allocation: 3013,
-  packing: 3014,
-  shipping: 3015,
-  returns: 3016,
-  billing: 3017,
-  analytics: 3018,
-};
-export type Service = keyof typeof ports;
+export type { Service };
 export function serviceUrl(target: Service) {
-  const port = ports[target];
-  return process.env[`${target.toUpperCase()}_URL`] ?? `http://localhost:${port}`;
+  return config.serviceUrl(target);
 }
 export const httpAgent = new Agent({
   connections: 64,
   keepAliveTimeout: 30_000,
   keepAliveMaxTimeout: 60_000,
 });
-export function httpFetch(input: string | URL, init: RequestInit = {}) {
+type RequestOptions = {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string | URLSearchParams;
+  signal?: AbortSignal;
+  redirect?: "error" | "follow" | "manual";
+};
+export function httpFetch(input: string | URL, init: RequestOptions = {}) {
+  if (!init.method || init.method === "GET") return fetch(input, init);
   return undiciFetch(input, { ...init, dispatcher: httpAgent });
 }
 export async function internal<T>(
@@ -48,7 +40,7 @@ export async function internal<T>(
       headers: {
         ...traceHeaders(),
         "x-stockflow-deadline": end,
-        "x-stockflow-internal": process.env.INTERNAL_TOKEN ?? "",
+        "x-stockflow-internal": config.getOrThrow("INTERNAL_TOKEN"),
         "x-stockflow-merchant": merchant,
         "x-stockflow-actor": actor,
         ...(command ? { "content-type": "application/json", "idempotency-key": command.key } : {}),
